@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">St. Moritz</string>
+    <string name="widget_name">St. Moritz Prognose</string>
+    <string name="wallpaper_desc">Pixel Dorf am See mit dem Wetter von draussen</string>
+    <string name="widget_desc">Heute alle 3 Stunden, mit Sonnenauf und Untergang. Tippen zeigt die Stunde im Hintergrund.</string>
+</resources>

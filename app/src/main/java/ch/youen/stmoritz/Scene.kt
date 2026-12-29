@@ -1,0 +1,349 @@
+package ch.youen.stmoritz
+
+import java.util.Random
+import kotlin.math.*
+
+/** Plain ARGB helpers, free of Android, so the scene can also be drawn in a JVM test. */
+object Px {
+    fun hx(s: String): Int = (s.removePrefix("#").toLong(16) or 0xFF000000L).toInt()
+    fun r(c: Int) = (c shr 16) and 255
+    fun g(c: Int) = (c shr 8) and 255
+    fun b(c: Int) = c and 255
+    private fun cl(v: Double) = v.roundToInt().coerceIn(0, 255)
+    fun rgb(r: Double, g: Double, b: Double) = (0xFF shl 24) or (cl(r) shl 16) or (cl(g) shl 8) or cl(b)
+    fun mix(a: Int, b: Int, t: Double): Int {
+        val k = t.coerceIn(0.0, 1.0)
+        return rgb(r(a) + (r(b) - r(a)) * k, g(a) + (g(b) - g(a)) * k, b(a) + (b(b) - b(a)) * k)
+    }
+    fun mul(a: Int, f: Double) = rgb(r(a) * f, g(a) * f, b(a) * f)
+}
+
+/** What the scene depends on. */
+data class SceneInput(
+    val hour: Double,            // local time of day, 0..24
+    val sunriseH: Double, val sunsetH: Double,
+    val sun: Astro.Sky, val moon: Astro.Moon,
+    val wx: Wx?,
+    val month: Int, val day: Int,
+    val cloudShift: Double,      // cells the clouds have drifted
+    val visRows: Int,
+    val cloudSeed: Long,
+)
+
+/** The parts that move: drawn over the finished picture each frame. */
+class SceneDyn(
+    val night: Boolean, val dayness: Double,
+    val treeLights: List<IntArray>,          // row, col, color
+    val antenna: List<IntArray>,             // row, col
+    val cars: Boolean, val track: DoubleArray, // cx, cy, ax, ay in visible cells
+    val precip: Int, val precipAmount: Double, // 0 none, 1 snow, 2 rain
+    val windX: Double, val storm: Boolean,
+    val iceColor: Int,
+)
+
+class SceneResult(val cols: Int, val rows: Int, val color: IntArray, val size: ByteArray, val dyn: SceneDyn)
+
+object Scene {
+    const val COLS = 84
+    const val K = 1.4
+    val CUT = (10 * K).roundToInt()
+    fun s(v: Double) = (v * K).roundToInt()
+    fun s(v: Int) = s(v.toDouble())
+
+    private const val SKY: Byte = 0; private const val LAND: Byte = 1; private const val LIGHT: Byte = 2; private const val WATER: Byte = 3
+    const val SIZE_NORMAL: Byte = 0; const val SIZE_BIG: Byte = 1; const val SIZE_SMALL: Byte = 2
+
+    private val IVORY = Px.hx("#EDE8D5"); private val BRASS = Px.hx("#D9A441")
+    private val SNOW = Px.hx("#C9D6D2"); private val ROCK = Px.hx("#34463F"); private val FIR = Px.hx("#163A27")
+    private val WARM = Px.hx("#FFC766"); private val WIN_OFF = Px.hx("#3A3328"); private val LAMP = Px.hx("#FFE2A0")
+    private val RED = Px.hx("#FF4A3C"); private val FACADE = Px.hx("#C9B79A"); private val SLATE = Px.hx("#5A6670")
+    private val SLATE_D = Px.hx("#46525A"); private val MEADOW = Px.hx("#3F6A3A"); private val ROOF_SUMMER = Px.hx("#6B5B50")
+    private val PATH_SUMMER = Px.hx("#6E6A5E"); private val SUN = Px.hx("#FFD43B"); private val MOON_DARK = Px.hx("#56627A")
+
+    fun smooth(a: Double, b: Double, x: Double): Double { val t = ((x - a) / (b - a)).coerceIn(0.0, 1.0); return t * t * (3 - 2 * t) }
+
+    fun season(month: Int, day: Int): Triple<Double, Boolean, Int> {    // snow amount, tree, lake (0 open, 1 floes, 2 frozen)
+        val snow = when {
+            (month == 11 && day >= 15) || month == 12 || month in 1..3 || (month == 4 && day <= 15) -> 1.0
+            month == 11 || month == 4 -> 0.5
+            else -> 0.0
+        }
+        val tree = (month == 11 && day >= 15) || month == 12 || month == 1 || month == 2
+        val lake = when {
+            month in 1..3 -> 2
+            month == 12 || (month == 4 && day <= 20) -> 1
+            else -> 0
+        }
+        return Triple(snow, tree, lake)
+    }
+
+    fun build(inp: SceneInput): SceneResult {
+        val cols = COLS; val vis = inp.visRows; val rows = vis + CUT
+        val shore = s(84)
+        val col = IntArray(rows * cols); val kind = ByteArray(rows * cols)
+        val nz = Random(4).let { r -> DoubleArray(rows * cols) { r.nextDouble() } }
+        fun n(r: Int, c: Int) = nz[r * cols + c]
+        fun put(r: Int, c: Int, v: Int, k: Byte = LAND) { if (r in 0 until rows && c in 0 until cols) { col[r * cols + c] = v; kind[r * cols + c] = k } }
+        val lights = ArrayList<DoubleArray>()   // r, c, strength
+
+        // light of the day
+        val alt = inp.sun.alt
+        val dayness = smooth(-8.0, 5.0, alt)
+        val dusk = max(0.0, 1 - abs(alt + 1.5) / 6.5)
+        val cover = (inp.wx?.cloud ?: 20) / 100.0
+        val night = alt < -2
+        val (snowAmt, tree, lakeState0) = season(inp.month, inp.day)
+        val lakeState = if (snowAmt == 0.0) 0 else lakeState0
+        val cars = inp.month == 1 && inp.day >= 25 && lakeState == 2
+        var skyTop = Px.mix(Px.hx("#01040A"), Px.hx("#143426"), dayness)
+        var skyLow = Px.mix(Px.hx("#0D1C26"), Px.hx("#4C7B68"), dayness)
+        skyLow = Px.mix(skyLow, Px.hx("#8A5A34"), dusk * 0.75)
+        skyTop = Px.mix(skyTop, Px.hx("#0E1E2A"), dusk * 0.5)
+        val grey = Px.mix(Px.hx("#0A0F12"), Px.hx("#56625E"), dayness)
+        skyTop = Px.mix(skyTop, grey, cover * 0.55); skyLow = Px.mix(skyLow, grey, cover * 0.55)
+        val dim = 0.55 + 0.37 * dayness - 0.1 * cover * dayness
+        val glow = 1 - dayness
+        fun snowy(r: Int, c: Int) = snowAmt >= 1.0 || n(r, c) < snowAmt * 0.9
+        fun snowOr(r: Int, c: Int, winter: Int, summer: Int) = if (snowy(r, c)) winter else summer
+
+        for (r in 0 until rows) { val v = Px.mix(skyTop, skyLow, (r.toDouble() / shore).pow(1.3)); for (c in 0 until cols) col[r * cols + c] = v }
+
+        // mountains
+        val far = IntArray(cols) { c -> val xd = c / K
+            (minOf(52 + abs(xd - 52) * 1.3, 56 + abs(xd - 32) * .8, 62 + abs(xd - 8) * .9) * K).toInt() }
+        for (c in 0 until cols) for (r in far[c] until shore) {
+            val d = r - far[c]
+            val cap = if (snowAmt > 0) d < 5 + (c * 5 % 3) || (n(r, c) > .86 && d < 20) else d < 2
+            put(r, c, if (cap) Px.mul(SNOW, if (c % 2 == 1) .85 else .75) else Px.mul(ROCK, if ((r + c) % 4 != 0) .85 else 1.0))
+        }
+        // forested hill
+        val hill = IntArray(cols) { c -> s(40 + max(0.0, c / K - 4) * .55 + 1.2 * sin(c / K / 2.3)) - (if (c % 3 == 1) 1 else 0) }
+        for (c in 0 until cols) {
+            for (r in hill[c] until shore) {
+                val rd = r / K; val cd = c / K
+                val slope = rd in 52.0..60.0 && cd in 16.0..19.5
+                val v = if ((slope || n(r, c) > .84) && snowy(r, c)) Px.mul(SNOW, .9)
+                    else if (slope) MEADOW else Px.mul(FIR, if ((r + c) % 3 != 0) 1.0 else .78)
+                put(r, c, v)
+            }
+            put(hill[c], c, if (c % 2 == 0 && snowAmt > 0) Px.mul(SNOW, .8) else Px.mul(FIR, .9))
+        }
+        // antenna
+        val ac = s(7)
+        for (r in s(31) until s(40)) put(r, ac, Px.hx("#5A5A5A"))
+        for (r in s(31) until s(40) step 3) { put(r, ac - 1, Px.hx("#444444")); put(r, ac + 1, Px.hx("#444444")) }
+        val antenna = listOf(intArrayOf(s(30), ac), intArrayOf(s(35), ac))
+        for (a in antenna) put(a[0], a[1], if (night) RED else Px.hx("#6A3A36"), if (night) LIGHT else LAND)
+
+        fun windowLit(pid: Int): Boolean {
+            if (dayness > 0.85) return false
+            val r = Random(pid * 7919L + 17)
+            val present = r.nextDouble() < 0.95
+            val on = inp.sunsetH + r.nextDouble() * 1.5 - 0.4
+            val off = 21 + r.nextDouble() * 4.5
+            val morning = r.nextDouble() < 0.4
+            val mOn = 6 + r.nextDouble(); val mOff = inp.sunriseH + 0.3 + r.nextDouble() * 0.5
+            val h = inp.hour; val hh = if (h < 12) h + 24 else h
+            return present && ((hh >= on && hh < off) || (morning && h >= mOn && h < mOff))
+        }
+        fun win(r: Int, c: Int, pid: Int) {
+            val on = windowLit(pid)
+            put(r, c, if (on) WARM else WIN_OFF, if (on) LIGHT else LAND)
+            if (on) lights += doubleArrayOf(r.toDouble(), c.toDouble(), 1.0)
+        }
+        fun block(c0: Int, base: Int, w: Int, h: Int, pid: Int, pitch: Boolean) {
+            for (r in base - h until base) for (c in c0 until c0 + w) put(r, c, Px.mul(FACADE, if ((c - c0) % 2 == 1) .62 else .55))
+            if (!pitch) {
+                for (c in c0 - 1..c0 + w) put(base - h - 1, c, snowOr(base, c, SNOW, Px.hx("#5A5450")))
+                for (c in c0 until c0 + w) put(base - h, c, Px.hx("#3A3230"))
+            } else {
+                val mid = c0 + (w - 1) / 2.0
+                for (i in 0 until w / 2 + 2) {
+                    for (c in ceil(mid - i).toInt()..floor(mid + i).toInt()) if (c in c0 - 1..c0 + w) {
+                        val roof = snowOr(base, c, SNOW, ROOF_SUMMER)
+                        put(base - h - 1 - (w / 2 + 1) + i, c, Px.mul(roof, if (c <= mid) 1.0 else .78))
+                    }
+                }
+            }
+            var k = 0
+            for (r in base - h + 2 until base - 1 step 2) for (c in c0 + 1 until c0 + w - 1 step 2) { win(r, c, pid * 50 + k); k++ }
+            put(base - 1, c0 + w / 2, Px.hx("#2A2018"))
+        }
+        val rt = Random(21); var pid = 1
+        for (cd in intArrayOf(3, 9, 14, 21, 27)) { val c0 = s(cd); block(c0, hill[c0] + s(9) + rt.nextInt(4), 5, 3, pid++, true) }
+        var cd = 0
+        while (cd < 40) {
+            val w = rt.nextInt(4) + 4; val base = 76 - (max(0, 30 - cd) * .18).toInt(); val h = rt.nextInt(5) + 6
+            block(s(cd), s(base), s(w) or 1, s(h), pid++, rt.nextDouble() < .45)
+            cd += w + rt.nextInt(2)
+        }
+        // palace hotel with a tower and a pointed hat
+        block(s(20), s(74), s(7) or 1, s(9), pid++, false)
+        for (r in s(58) until s(65)) for (c in s(23)..s(25)) put(r, c, Px.mul(FACADE, if (c < s(24)) .72 else .6))
+        val tc = s(24)
+        for ((i, r) in (s(51) until s(58)).withIndex()) for (c in tc - i / 3..tc + i / 3) put(r, c, if (c <= tc) SLATE else SLATE_D)
+        win(s(60), tc, 999); win(s(63), tc - 1, 997)
+        // church
+        for (r in s(54) until s(72)) for (c in s(11) - 1..s(12)) put(r, c, Px.mul(FACADE, if (c >= s(11)) .66 else .55))
+        for ((i, r) in (s(45) until s(54)).withIndex()) for (c in s(11) - i / 5..s(11) + i / 5) put(r, c, if (c <= s(11)) SLATE else SLATE_D)
+        win(s(57), s(11), 998); win(s(62), s(11), 996)
+        // leaning tower
+        for (r in s(60) until s(72)) { val off = (s(72) - r) / 7; for (c in s(34) + off until s(34) + off + 3) put(r, c, Px.mul(FACADE, if (c - off == s(34)) .6 else .5)) }
+        put(s(60) - 1, s(34) + (s(72) - s(60)) / 7 + 1, SLATE)
+        // lakeside houses and small firs
+        for (d in intArrayOf(1, 7, 30, 50, 55)) block(s(d), shore - 2, 5, 4, pid++, true)
+        for (d in intArrayOf(5, 13, 27, 38, 47, 58)) {
+            val c0 = s(d)
+            for (i in 0 until 8) for (dc in -(i / 2)..(i / 2)) {
+                val edge = abs(dc) == i / 2 && i % 2 == 0
+                put(shore - 10 + i, c0 + dc, if (edge && snowAmt > 0) Px.mul(SNOW, .85) else Px.mul(FIR, .9))
+            }
+            put(shore - 2, c0, Px.hx("#3A2A1E"))
+        }
+        // promenade with lamps
+        for (c in 0 until cols) {
+            put(shore - 1, c, if (snowAmt > 0) Px.mul(SNOW, .75) else PATH_SUMMER)
+            if (c % 8 == 3) {
+                put(shore - 2, c, Px.hx("#333333"))
+                if (night) { put(shore - 1, c, LAMP, LIGHT); lights += doubleArrayOf((shore - 1).toDouble(), c.toDouble(), 1.4) }
+            }
+        }
+        // Christmas tree, 15 November to end of February
+        val treeLights = ArrayList<IntArray>()
+        if (tree) {
+            val tcx = s(43); val tb = shore - 1; val th = s(16); val tr = Random(77)
+            val palette = intArrayOf(WARM, IVORY, RED, WARM)
+            for (i in 0 until th) {
+                val half = 1 + i * 8 / th + (if (i % 5 == 4) 1 else 0)
+                for (dc in -half..half) {
+                    val on = tr.nextDouble() < .3
+                    val lit = on && night
+                    val v = if (lit) palette[Math.floorMod(dc + i, 4)] else if ((dc + i) % 3 != 0) Px.hx("#0F3A22") else Px.hx("#14482B")
+                    put(tb - th + i, tcx + dc, v, if (lit) LIGHT else LAND)
+                    if (lit) { lights += doubleArrayOf((tb - th + i).toDouble(), (tcx + dc).toDouble(), .5); treeLights += intArrayOf(tb - th + i - CUT, tcx + dc, v) }
+                }
+            }
+            put(tb, tcx, Px.hx("#5A3A22"))
+            for ((dr, dc) in listOf(-1 to 0, -2 to 0, -1 to -1, -1 to 1)) put(tb - th + dr, tcx + dc, if (night) BRASS else Px.hx("#B08A3A"), LIGHT)
+            if (night) lights += doubleArrayOf((tb - th - 1).toDouble(), tcx.toDouble(), 1.2)
+        }
+        // lake: open, with floes, or frozen
+        val lakeFar = Px.mix(Px.hx("#0A1418"), Px.hx("#24443E"), dayness); val lakeNear = Px.mix(Px.hx("#05090B"), Px.hx("#14302B"), dayness)
+        val iceFar = Px.mix(Px.hx("#3A4650"), Px.hx("#AFC0BB"), dayness); val iceNear = Px.mix(Px.hx("#56626A"), Px.hx("#DDE6E2"), dayness)
+        for (r in shore until rows) {
+            val t = (r - shore).toDouble() / (rows - shore)
+            for (c in 0 until cols) {
+                if (lakeState == 2) put(r, c, Px.mul(Px.mix(iceFar, iceNear, t), .9 + .1 * n(r, c)), WATER)
+                else {
+                    var v = Px.mix(lakeFar, lakeNear, t)
+                    if (lakeState == 1 && r > s(98) && n(r, c) > .62 - (r - s(98)) * .011) v = Px.mix(v, SNOW, .4 + .3 * n(r - 1, c))
+                    put(r, c, v, WATER)
+                }
+            }
+        }
+        // reflections of the lights, shimmering streaks
+        val rr = Random(3)
+        for (l in lights) {
+            val r0 = l[0].toInt(); val c0 = l[1].toInt(); val st = l[2]
+            if (r0 > shore - s(22) && (rr.nextDouble() < .45 || st > 1.2)) {
+                val len = (4 + s(16) * st * rr.nextDouble().pow(2)).toInt()
+                for (r in shore until min(rows, shore + len)) if ((r * 5 + c0 * 3) % 3 != 0) {
+                    val i = r * cols + c0
+                    col[i] = Px.mix(col[i], WARM, (if (lakeState == 2) .2 else .45) * st * (1 - (r - shore) / s(30).toDouble()) * glow)
+                }
+            }
+        }
+        // ice race track, last week of January
+        val track = doubleArrayOf(s(30).toDouble(), (s(98) - CUT).toDouble(), s(25).toDouble(), s(7.5).toDouble())
+        if (cars) {
+            val cx = s(30); val cy = s(98); val ax = s(25).toDouble(); val ay = s(7.5).toDouble()
+            for (r in shore + 2 until rows) for (c in 0 until cols) {
+                val e = ((c - cx) / ax).pow(2) + ((r - cy) / ay).pow(2)
+                val i = r * cols + c
+                if (e > .8 && e < 1.0) col[i] = Px.mul(col[i], .72)
+                else if ((e >= 1.0 && e < 1.1) || (e > .7 && e <= .8)) col[i] = Px.mix(col[i], Px.mul(SNOW, 1.1), .5)
+            }
+        }
+        // warm glow around lights
+        for (l in lights) {
+            val r = l[0].toInt(); val c = l[1].toInt()
+            for (dr in -3..3) for (dc in -3..3) {
+                val y = r + dr; val x = c + dc
+                if (y in 0 until rows && x in 0 until cols && kind[y * cols + x] == LAND) {
+                    val i = y * cols + x
+                    col[i] = Px.mix(col[i], WARM, .2 * glow * max(0.0, 1 - hypot(dr.toDouble(), dc.toDouble()) / 4))
+                }
+            }
+        }
+        // light of the hour on land and water
+        for (i in col.indices) if (kind[i] == LAND || kind[i] == WATER) col[i] = Px.mul(col[i], dim)
+
+        // visible part, with the sky: clouds, stars, sun, moon, fog
+        val vc = IntArray(vis * cols); val vsz = ByteArray(vis * cols)
+        val wx = inp.wx
+        val rainy = wx != null && (wx.precip > 0.1 || wx.code >= 51)
+        val cloudCol = Px.mix(Px.mix(Px.hx("#1E2A24"), if (rainy) Px.hx("#7C8780") else Px.hx("#E4E8E2"), dayness), Px.hx("#8A6A54"), dusk * .5)
+        val field = DoubleArray(vis * cols)
+        val cr = Random(inp.cloudSeed); val puffs = (1 + cover * 22).toInt()
+        val span = cols + 30
+        repeat(puffs) {
+            val px0 = cr.nextDouble() * span; val py = s(6) + cr.nextDouble() * s(46); val w = s(5) + cr.nextDouble() * s(9); val h = s(1.5) + cr.nextDouble() * s(2.5)
+            repeat(5) {
+                val ox = ((px0 + (cr.nextDouble() - .5) * w * 1.4 + inp.cloudShift) % span + span) % span - 15
+                val oy = py + (cr.nextDouble() - .5) * h
+                val r0 = max(0, (oy - h).toInt()); val r1 = min(vis - 1, (oy + h).toInt() + 1)
+                val c0 = max(0, (ox - w).toInt()); val c1 = min(cols - 1, (ox + w).toInt() + 1)
+                for (r in r0..r1) for (c in c0..c1) {
+                    val v = 1 - ((c - ox) / w).pow(2) - ((r - oy) / h).pow(2)
+                    val i = r * cols + c; if (v > field[i]) field[i] = v
+                }
+            }
+        }
+        val fog = wx != null && (wx.code == 45 || wx.code == 48 || wx.vis < 1000)
+        val fogCol = Px.mix(Px.hx("#2A3238"), Px.hx("#8A9692"), dayness)
+        val sr = Random(2)
+        val starP = if (dayness < 0.3 && cover < 0.85) .018 * (1 - dayness / 0.3) else 0.0
+        val horizonRow = s(58) - CUT; val topRow = 6
+        fun skyPos(az: Double, a: Double) = doubleArrayOf((az - 100) / 160 * cols, horizonRow - a / 55 * (horizonRow - topRow))
+        val sp = skyPos(inp.sun.az, alt); val mp = skyPos(inp.moon.az, inp.moon.alt)
+        val r0d = 2.6 * K
+        for (r in 0 until vis) for (c in 0 until cols) {
+            val src = (r + CUT) * cols + c; val i = r * cols + c
+            var v = col[src]; var sz = SIZE_NORMAL
+            if (kind[src] == LIGHT) sz = SIZE_BIG
+            if (kind[src] == SKY) {
+                val twinkle = sr.nextDouble(); val tw2 = sr.nextDouble()
+                if (twinkle < starP) { v = Px.mix(v, IVORY, .3 + tw2 * .6); sz = SIZE_SMALL }
+                if (alt > -2) {
+                    val ds = hypot(c - sp[0], r - sp[1])
+                    if (ds < r0d) { v = SUN; sz = SIZE_BIG } else if (ds < 7 * K) v = Px.mix(v, BRASS, (7 * K - ds) / (7 * K) * .5 * (1 - cover * .7))
+                }
+                if (inp.moon.alt > -2) {
+                    val dm = hypot(c - mp[0], r - mp[1])
+                    if (dm < r0d) {
+                        var u = (c - mp[0]) / r0d; val w = (r - mp[1]) / r0d
+                        if (!inp.moon.waxing) u = -u
+                        v = if (u >= (1 - 2 * inp.moon.fraction) * sqrt(max(0.0, 1 - w * w))) IVORY else MOON_DARK; sz = SIZE_BIG
+                    } else if (dm < 6 * K && dayness < .5) v = Px.mix(v, IVORY, (6 * K - dm) / (6 * K) * .15)
+                }
+                val f = field[i]
+                if (f > .3) { v = Px.mix(v, cloudCol, .4 + .5 * min(1.0, f)); if (sz == SIZE_SMALL) sz = SIZE_NORMAL }
+            }
+            if (fog && r + CUT in s(30)..s(64) && kind[src] != LIGHT) v = Px.mix(v, fogCol, .85 * max(0.0, 1 - abs(r + CUT - s(46)) / s(17).toDouble()))
+            vc[i] = v; vsz[i] = sz
+        }
+
+        val precip = when {
+            wx == null -> 0
+            wx.snow > 0.0 || (wx.code in 71..77 || wx.code == 85 || wx.code == 86) -> 1
+            wx.precip > 0.05 || wx.code in 51..67 || wx.code in 80..82 || wx.code >= 95 -> if (wx.temp <= 0.5) 1 else 2
+            else -> 0
+        }
+        val amount = if (wx == null) 0.0 else max(wx.precip, wx.snow * 0.7).coerceAtLeast(if (precip > 0) 0.3 else 0.0)
+        val windX = if (wx == null) 0.0 else -sin(Math.toRadians(wx.windDir)) * wx.wind
+        val treeVis = treeLights.filter { it[0] in 0 until vis }
+        val antVis = antenna.map { intArrayOf(it[0] - CUT, it[1]) }.filter { it[0] in 0 until vis }
+        return SceneResult(cols, vis, vc, vsz, SceneDyn(night, dayness, treeVis, antVis, cars, track, precip, amount, windX,
+            wx != null && wx.code >= 95, Px.mix(iceFar, iceNear, .5)))
+    }
+}

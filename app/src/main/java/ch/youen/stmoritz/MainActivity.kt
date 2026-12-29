@@ -1,0 +1,130 @@
+package ch.youen.stmoritz
+
+import android.Manifest
+import android.app.Activity
+import android.app.WallpaperManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Typeface
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.ScrollView
+import android.widget.TextView
+import java.text.DateFormat
+import java.util.Date
+
+/** Live preview of the scene, as the wallpaper draws it. */
+class SceneView(ctx: Context) : View(ctx) {
+    private val renderer = SceneRenderer(ctx) { invalidate() }
+    private val handler = Handler(Looper.getMainLooper())
+    private val tick = Runnable { invalidate() }
+    private val onBus: () -> Unit = { handler.post { renderer.reloadForecast(); invalidate() } }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); SceneBus.listen(onBus) }
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); SceneBus.forget(onBus); handler.removeCallbacks(tick); renderer.release() }
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { renderer.setSize(w, h) }
+    fun refresh() { renderer.reloadForecast(); renderer.setSize(width, height); invalidate() }
+    override fun onDraw(canvas: Canvas) {
+        renderer.draw(canvas, System.currentTimeMillis(), true)
+        handler.removeCallbacks(tick); handler.postDelayed(tick, 66)
+    }
+}
+
+class MainActivity : Activity() {
+    private lateinit var status: TextView
+    private lateinit var preview: SceneView
+    private val ivory = Color.parseColor("#EDE8D5"); private val green = Color.parseColor("#7FCB94"); private val brass = Color.parseColor("#D9A441")
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val dp = resources.displayMetrics.density
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK); setPadding((20 * dp).toInt(), (36 * dp).toInt(), (20 * dp).toInt(), (20 * dp).toInt()) }
+        fun text(s: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
+            text = s; textSize = size; setTextColor(color); typeface = Typeface.create(Typeface.MONOSPACE, if (bold) Typeface.BOLD else Typeface.NORMAL)
+            setPadding(0, (6 * dp).toInt(), 0, (6 * dp).toInt())
+        }
+        fun button(s: String, onClick: () -> Unit) = Button(this).apply {
+            text = s; isAllCaps = false; setTextColor(Color.BLACK); typeface = Typeface.MONOSPACE
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(green); cornerRadius = 10 * dp }
+            setOnClickListener { onClick() }
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (48 * dp).toInt()).apply { topMargin = (8 * dp).toInt() }
+        }
+        root.addView(text("ST. MORITZ", 22f, brass, true))
+        preview = SceneView(this)
+        val ph = (resources.displayMetrics.heightPixels * 0.42f).toInt()
+        val pw = (ph * resources.displayMetrics.widthPixels.toFloat() / resources.displayMetrics.heightPixels).toInt()
+        val frame = LinearLayout(this).apply { gravity = Gravity.CENTER_HORIZONTAL; addView(preview, LinearLayout.LayoutParams(pw, ph)) }
+        root.addView(frame)
+        status = text("", 13f, green)
+        root.addView(status)
+        root.addView(button("Als Live Hintergrund setzen") {
+            val i = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
+                .putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(this, SceneWallpaperService::class.java))
+            runCatching { startActivity(i) }.onFailure { startActivity(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)) }
+        })
+        root.addView(button("Standort erlauben") {
+            if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED)
+                requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 1)
+            else requestPermissions(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), 2)
+        })
+        root.addView(button("Wetter jetzt laden") { WeatherWorker.runNow(this); status.text = "Lade Wetter …" })
+
+        root.addView(text("Animation", 15f, ivory, true))
+        val mode = RadioGroup(this)
+        listOf("Automatisch (Stromsparmodus: statisch)", "Immer live", "Immer statisch").forEachIndexed { i, s ->
+            mode.addView(RadioButton(this).apply { text = s; id = 10 + i; setTextColor(ivory); typeface = Typeface.MONOSPACE; buttonTintList = android.content.res.ColorStateList.valueOf(green) })
+        }
+        mode.check(10 + Prefs.mode(this))
+        mode.setOnCheckedChangeListener { _, id -> Prefs.of(this).edit().putInt("mode", id - 10).apply(); SceneBus.changed() }
+        root.addView(mode)
+
+        root.addView(text("Datum testen (Christbaum, Eis, Autos, Sommer)", 15f, ivory, true))
+        val sim = RadioGroup(this)
+        val sims = listOf(0 to "Heute", 1220 to "20. Dezember", 1128 to "28. Januar", 715 to "15. Juli")
+        sims.forEachIndexed { i, (v, s) -> sim.addView(RadioButton(this).apply { text = s; id = 20 + i; setTextColor(ivory); typeface = Typeface.MONOSPACE; buttonTintList = android.content.res.ColorStateList.valueOf(green) }) }
+        sim.check(20 + sims.indexOfFirst { it.first == Prefs.simDate(this) }.coerceAtLeast(0))
+        sim.setOnCheckedChangeListener { _, id -> Prefs.of(this).edit().putInt("sim", sims[id - 20].first).apply(); SceneBus.changed(); preview.refresh() }
+        root.addView(sim)
+        root.addView(text("Widget: lange auf den Startbildschirm drücken, Widgets, St. Moritz Prognose.", 12f, green))
+
+        setContentView(ScrollView(this).apply { setBackgroundColor(Color.BLACK); addView(root) })
+        WeatherWorker.schedule(this)
+        if (WeatherRepo.load(this) == null) WeatherWorker.runNow(this)
+        SceneBus.listen(onBus)
+    }
+
+    private val onBus: () -> Unit = { runOnUiThread { showStatus() } }
+
+    override fun onResume() { super.onResume(); showStatus() }
+    override fun onDestroy() { super.onDestroy(); SceneBus.forget(onBus) }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        Prefs.of(this).edit().putLong("loc_at", 0).apply()
+        WeatherWorker.runNow(this); showStatus()
+    }
+
+    private fun showStatus() {
+        val f = WeatherRepo.load(this)
+        val loc = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val bg = checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val wx = f?.at(System.currentTimeMillis())
+        status.text = buildString {
+            append(if (f == null) "Noch kein Wetter" else "Wetter: %.0f°, Code %d, Wolken %d%%  (%s)".format(wx!!.temp, wx.code, wx.cloud,
+                DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(f.fetchedAt))))
+            append("\nStandort: ").append(if (!loc) "aus (St. Moritz)" else if (bg) "an, auch im Hintergrund" else "an, nur wenn die App offen ist")
+            if (f != null) append("  %.2f, %.2f".format(f.lat, f.lon))
+        }
+    }
+}

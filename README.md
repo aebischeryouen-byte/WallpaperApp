@@ -1,12 +1,17 @@
 # Pixel Panorama Live Wallpaper
 
-A live wallpaper for Android made of dots: six places, showing the weather where the phone is.
+A live wallpaper for Android made of dots: 51 places, showing the weather where the phone is, 15 minutes ahead.
 
 ## Places
 St. Moritz, Copenhagen (Nyhavn), Italy (Cinque Terre) and Fribourg. Pick one in the app, or let the app take the nearest.
 A fifth one, St. Moritz seen across the lake, is painted realistically with finer dots after a photo. It is only shown when picked.
 There the Signalbahn runs by its timetable (or earlier, when a cabin is full), in real time.
 The sixth is an invented mountain lake in coarse dots. Snow and ice there follow the place where the phone is (snow depth from Open-Meteo).
+45 more are painted in the same coarse dots: Switzerland (Zermatt, Lucerne, Bern, Zurich, the Landwasser viaduct ...), Europe (Preikestolen, Tregde, Lofoten, Paris, Venice ...),
+the world (Fuji, Tokyo, New York, Sahara ...) and invented ones (moon base, inside of a watch, underwater city ...). Real places have their real snow.
+The rocket launch pad follows the next real launch (Launch Library 2 by The Space Devs) and lifts off at that time.
+
+New places go to `Spots.kt` (always at the end, the position is the number that is stored) with a class made from the parts in `Kit.kt`.
 
 ## What it shows
 - Sky by the real position of the sun and moon (with phase), clouds, snow, rain, fog and storms from Open-Meteo
@@ -19,7 +24,7 @@ The sixth is an invented mountain lake in coarse dots. Snow and ice there follow
 "Pixel Panorama" shows today: now, every 3 hours, sunrise and sunset. Tapping a slot shows that hour in the wallpaper for 6 seconds.
 
 ## Battery
-Live mode animates at about 15 frames per second while the wallpaper is visible. In Battery Saver it switches to a still picture updated each minute (or choose always live or always still in the app).
+Live mode animates at 15 frames per second (8 or 30 if you choose so) while the wallpaper is visible. In Battery Saver it switches to a still picture updated each minute (or choose always live or always still in the app).
 
 ## Build
 Every push to `main` builds `StMoritz.apk` with GitHub Actions and attaches it to the release "latest".

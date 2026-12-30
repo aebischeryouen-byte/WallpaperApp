@@ -1,0 +1,174 @@
+package ch.youen.stmoritz
+
+import kotlin.math.*
+
+/** The white cone over its lake, a red pagoda, cherry blossom in spring and red maples in autumn. */
+class Fuji(g: Grid) : Kit(g) {
+    override fun scene() {
+        val cone = Outline(-1, 74, 8, 69, 16, 62, 22, 55, 27, 48, 31, 42, 34, 40, 41, 40, 44, 42, 48, 48, 54, 56, 61, 63, 70, 69)
+        val line = when (month) { in 11..12, in 1..4 -> 58.0; 5 -> 53.0; 10 -> 47.0; else -> 41.0 }; hz = .16f
+        for (c in 0 until cols) for (r in cone.at(c).roundToInt() until shore) { val fl = line + 5 * Noise.soft(c / 1.7, 1.0, 940) + 1.5 * (Noise.soft(c / .8, r / 6.0, 941) - .5); val q = Noise.soft((c - 37) / (1 + (r - 38) * .06), r / 14.0, 942); put(r, c, if (r < fl) Px.mul(snowC, .92 + .1 * q) else Px.mul(hx("#6A7A92"), .84 + .3 * q), if (c < 37) -.9 else .9) }
+        hz = .18f; land(Outline(0, 76, 16, 74, 34, 77, 52, 75, 70, 73), 0, cols, shore, hx("#5E7E5A"), hx("#4E6E52"), 944); wood(Outline(0, 75, 70, 74), 0, cols, 80, 945, .3, .7); hz = 0f
+        street(82, 26, 50, 3, 4, listOf("#EADFC8", "#D8CCB4", "#C8B89C"), listOf("#4E5A64", "#5E6A70"), listOf(2), 946, 4, 6)
+        // the hillside in front on the left with the five storeys
+        val hill = Outline(0, 88, 10, 92, 20, 99, 28, 109, 34, 122, 38, 145); land(hill, 0, 37, rows, grass, leaf, 948); val red = hx("#C8402E"); val roof = hx("#4E5A5E")
+        for (i in 0..4) { val b = 92 - i * 7; val hw = 6 - i / 2; for (r in b - 3..b) for (c in 12 - hw + 2..12 + hw - 2) put(r, c, if (c % 2 == 0) red else hx("#F0E4CC"), if (c > 14) .7 else -.3); window(b - 2, 11); window(b - 2, 13); for (c in 12 - hw - 1..12 + hw + 1) put(b - 4, c, if (winter) Px.mul(snowC, .85) else roof); for (c in 12 - hw + 1..12 + hw - 1) put(b - 5, c, if (winter) snowC else roof); put(b - 5, 12 - hw - 1, roof); put(b - 5, 12 + hw + 1, roof); put(b - 6, 12 - 1, red); put(b - 6, 12 + 1, red); put(b - 6, 12, red) }
+        for (r in 50..57) put(r, 12, BRASS)
+        // cherry trees or maples
+        val bloom = month == 3 && inp.day > 18 || month == 4; val v = if (bloom) hx("#F4A8BE") else if (month in 10..11) hx("#D0452A") else leaf
+        for ((r, c, q) in listOf(Triple(98, 3, 4), Triple(104, 22, 4), Triple(116, 28, 4), Triple(122, 6, 6), Triple(130, 20, 5))) tree(r, c, q, v)
+        if (bloom) for (j in 0..60) { val c = (hs(j, 1, 950) * 30).toInt(); val r = (112 + hs(j, 2, 950) * 30).toInt(); if (r > hill.at(c)) put(r, c, hx("#F8C8D4")) }
+        // the red gate in the water
+        for (r in 88..98) { put(r, 52, red); put(r, 60, red) }; stripe(87, 49, 63, red); stripe(86, 48, 64, Px.mul(red, .7)); stripe(90, 51, 61, red); put(88, 56, red); put(89, 56, red)
+        if (bloom || month in 10..11) fx("drift", 60, 138, 26, 14, 12, a = v); posts(96, 24, h = 2, v = amber); boat(110, 120_000, "#8A5A36"); sail(104, 170_000, "#F8F4E8"); birds(48)
+    }
+}
+
+/** A crossing at night: signs over signs in neon, the tower, wet asphalt that mirrors it all, umbrellas in the rain. */
+class Tokio(g: Grid) : Kit(g) {
+    override val asphalt get() = true
+    override fun scene() {
+        hz = .42f; for ((c, w, h) in listOf(Triple(0, 8, 34), Triple(10, 6, 40), Triple(46, 7, 38), Triple(56, 8, 33), Triple(18, 6, 28))) high(81, c, w, h, hx("#7A8896")); hz = .12f
+        val red = hx("#E0522E"); for (r in 34..81) { val hw = .5 + 7 * ((r - 34) / 47.0).pow(1.8); for (c in floor(35 - hw).toInt()..ceil(35 + hw).toInt()) if (abs(c - 35.0) > hw - 1.6 || r % 5 == 0 || r in 58..60) put(r, c, if (r % 14 < 9) red else hx("#F2EEE4"), if (c > 35) .7 else -.4) }; for (r in 29..33) put(r, 35, red); if (lampsOn > .1) for (r in 38..78 step 5) lamp(r, 35, amber, .8, 6.0)
+        hz = 0f
+        fun block(c: Int, w: Int, h: Int, v: String, k: Int) { high(83, c, w, h, hx(v), k) }
+        block(0, 9, 36, "#4E5664", 1); block(9, 8, 27, "#6A6A72", 2); block(17, 7, 20, "#565E6A", 3); block(45, 7, 21, "#5A5E6A", 4); block(52, 8, 30, "#70707A", 5); block(60, 10, 39, "#4A5260", 6)
+        // the signs, lit in the dark, plain colours by day
+        val neon = listOf("#FF3A7A", "#3AE0FF", "#FFD23A", "#7AFF6A", "#FF7A2A", "#C86AFF", "#FF4A3A"); val cells = ArrayList<Int>()
+        fun sign(r: Int, c: Int, w: Int, h: Int, i: Int) { val v = hx(neon[i % neon.size]); for (y in 0 until h) for (x in 0 until w) { val edge = x == 0 || y == 0 || x == w - 1 || y == h - 1; val glyph = hs(y, x + c, 960 + i) > .45; val on = if (w >= 3 && h >= 3) (if (edge) v else if (glyph) hx("#FFFFFF") else Px.mul(v, .35)) else v
+                if (lampsOn > .15) put(r + y, c + x, Px.mix(Px.mul(on, .7), on, lampsOn), 0.0, LIGHT) else put(r + y, c + x, Px.mix(on, hx("#8A8A90"), .3)) }
+            if (lampsOn > .1) { lamps += Lamp(r + h / 2.0, c + w / 2.0, 1.0 * lampsOn, v, 7.0); for (x in 0 until w step 2) shine += doubleArrayOf(min(80, r + h).toDouble() - 6, (c + x).toDouble(), .9 * lampsOn, v.toDouble()) }; if (w < 3) { cells += r; cells += c } }
+        sign(50, 1, 4, 14, 0); sign(66, 2, 6, 5, 1); sign(59, 7, 2, 12, 2); sign(60, 11, 5, 7, 5); sign(70, 10, 6, 4, 4); sign(66, 18, 3, 9, 3); sign(76, 19, 4, 4, 6); sign(64, 47, 4, 9, 2); sign(75, 46, 5, 4, 0); sign(57, 54, 5, 8, 1); sign(68, 53, 3, 9, 4); sign(48, 62, 6, 10, 5); sign(61, 61, 3, 13, 0); sign(62, 66, 3, 8, 3); sign(74, 65, 4, 5, 2)
+        // the elevated line
+        for (r in 78..80) stripe(r, 22, 47, Px.mul(hx("#8A8E90"), if (r == 78) 1.1 else .8)); for (c in listOf(24, 34, 45)) for (r in 81..83) put(r, c, hx("#6A6E70"))
+        move(Mover(arrayOf("ssssssssss.sssssssss", "soosoosoos.soosoosoo", "gggggggggg.ggggggggH"), P('s' to "#D4D8D8", 'o' to (if (g.night) "#FFF0C0" else "#38444A"), 'g' to "#4AB04A", 'H' to "#FFF2C8"), 77, 17, 51, 5_500, pause = 9_000, lights = "oH"))
+        // the crossing: white bars on wet asphalt
+        stripe(82, 0, cols, hx("#8E8E8C")); for (r in 90..94) for (c in 0 until cols) if ((c + r / 2) % 6 < 3) put(r, c, hx("#C8CCCC"))
+        fx("blink", *cells.toIntArray(), a = hx("#FFD23A"), b = hx("#3AE0FF")); fx("people", 86, 100, 2, 66, 20)
+        move(Mover(CAR, P('g' to "#8AA0A8", 'T' to "#C8322A", 'b' to "#F2C83A", 'H' to "#FFF2C8", 'k' to "#22242A"), 107, 0, cols, 9_000, pause = 6_000, lights = "HT")); move(Mover(CAR, P('g' to "#8AA0A8", 'T' to "#C8322A", 'b' to "#2A2E36", 'H' to "#FFF2C8", 'k' to "#22242A"), 116, 0, cols, 11_000, 4_000, 5_000, lights = "HT"))
+    }
+}
+
+/** The skyline over the East River with the stone bridge, the lady with the torch, a yellow taxi boat. */
+class NewYork(g: Grid) : Kit(g) {
+    override fun scene() {
+        val far = listOf("#8494A0", "#7A8A98", "#8E98A0"); hz = .38f; var c = 0; var i = 0; while (c < cols) { val w = 4 + (hs(i, 1, 970) * 4).toInt(); high(81, c, w, 14 + (hs(i, 2, 970) * 16).toInt(), hx(far[i % 3]), i); c += w; i++ }; hz = .08f
+        val near = listOf("#A08A74", "#7E7A78", "#B09A80", "#8A7468", "#6E7A86"); c = 0; i = 0; while (c < cols) { val w = 5 + (hs(i, 3, 970) * 3).toInt(); high(82, c, w, 8 + (hs(i, 4, 970) * 14).toInt(), hx(if (c < 22) "#74889A" else near[i % 5]), i + 20); if (hs(i, 5, 970) > .6) { val h = 8 + (hs(i, 4, 970) * 14).toInt(); for (r in 0..1) for (x in 1..2) put(80 - h - r, c + x, hx("#6A4A34")) }; c += w; i++ }
+        // the two famous spires, a glass tower
+        val st = hx("#BEB09A"); high(82, 26, 10, 30, st, 31); high(52, 28, 6, 8, st, 32); high(44, 29, 4, 4, st, 33); for (r in 30..40) put(r, 30, hx("#C8C4BA")); put(41, 31, st); put(40, 31, st)
+        high(82, 45, 7, 32, hx("#A8A8A4"), 34); for (k in 0..8) for (x in -(8 - k) / 3..(8 - k) / 3) put(50 - k, 48 + x, if (k % 2 == 0) hx("#D8DCDC") else hx("#9AA2A4")); for (r in 36..41) put(r, 48, hx("#D8DCDC"))
+        high(82, 58, 7, 38, hx("#7E9AAA"), 35); for (r in 36..43) put(r, 61, hx("#C8D0D4")); lamp(35, 61, RED, .6, 3.0)
+        if (lampsOn > .3) { val col = if (inp.month == 12) hx("#6AFF8A") else if (inp.month == 2 && inp.day == 14) hx("#FF5C8A") else pale; for (r in 38..44 step 2) lamp(r, 30, col, .9, 5.0) }
+        hz = 0f; stripe(shore, 0, cols, hx("#6A665E"))
+        // the bridge: a stone tower with two pointed gates, cables like a harp
+        val br = hx("#A8927A"); for (r in 62..104) for (x in 8..20) { val gate = r > 70 && (x in 10..12 || x in 16..18) && !(r < 73 && (x == 10 || x == 12 || x == 16 || x == 18)) && r < 92; if (!gate) put(r, x, Px.mul(br, .88 + .18 * hs(r, x, 972)), if (x > 17) .9 else -.3) }; stripe(61, 7, 21, Px.mul(br, 1.1)); stripe(62, 7, 21, br)
+        for (x in 0 until cols) { put(90, x, hx("#7A6A5A")); put(91, x, hx("#5E5248")); if (x % 2 == 0) put(89, x, hx("#8A8070")) }
+        val cab = hx("#B8B4AA"); for (x in 0 until cols) { val y = if (x < 14) 62 + (14 - x) * 1.6 else 62 + 27 * (1 - ((69 - x).coerceAtLeast(0) / 55.0).pow(2)); if (y < 89 && x !in 8..20) { put(y.roundToInt(), x, cab); if (x % 4 == 0) for (r in y.roundToInt()..88 step 2) put(r, x, Px.mul(cab, .85)) } }
+        for (x in 24..68 step 6) { val y = 62 + 27 * (1 - ((69 - x) / 55.0).pow(2)); if (lampsOn > .3 && y < 88) lamp(y.roundToInt(), x, pale, .6, 3.4) }
+        for ((k, v) in listOf("#F2B81E", "#C8CCD0", "#B8322A").withIndex()) move(Mover(arrayOf(".vv.", "Tvvh"), P('v' to v, 'T' to "#E0483A", 'h' to "#FFF2C8"), 89, 0, cols, 13_000L + k * 3_000, k * 4_000L, 5_000, lights = "hT"))
+        // the statue on its island
+        for (k in 0..2) for (x in 48 + k..64 - k) put(108 - k, x, if (k == 0) hx("#6A665E") else if (winter) snowC else grass); fill(101, 106, 54, 58, hx("#C8BCA4")); val gr = hx("#7EB09A"); art(100, 53, arrayOf(".Y.....", ".g.....", ".g.g...", "..ggg..", "...g...", "..gggg.", "..gggg.", "..ggg..", "..ggg..", "..ggg..", ".ggggg."), mapOf('Y' to hx("#FFD24A"), 'g' to gr)); if (lampsOn > .3) { lamp(90, 54, amber, 1.0, 5.0); lamps += Lamp(97.0, 56.0, 1.0, pale, 8.0) }
+        move(Mover(arrayOf("....oo......", ".oooooooooo.", ".owowowowowo", "oooooooooooo", ".kkkkkkkkkk."), P('o' to "#E8762A", 'w' to (if (g.night) "#FFDC90" else "#3A4650"), 'k' to "#3A2A22"), 122, 0, cols, 90_000, floats = true, lights = "w")); move(Mover(arrayOf("kkkkkkk.", "...k...k", "bbbbbbkk", ".bbb...."), P('k' to "#3A4048", 'b' to "#2A4A7A"), 34, 0, cols, 24_000, pause = 50_000, dry = true)); birds(54)
+    }
+}
+
+/** The red bridge at the Golden Gate, fog rolling in from the ocean, sails in the bay. */
+class SanFrancisco(g: Grid) : Kit(g) {
+    override fun scene() {
+        range(Outline(0, 74, 14, 70, 30, 74, 46, 76, 58, 70, 70, 66), hx("#8A9684"), .5, 980, snow = false)
+        hz = .36f; for (k in 0..12) high(81, 26 + k * 2, 2, 3 + (hs(k, 1, 981) * 9).toInt(), hx("#A8B0B4"), k); hz = .1f
+        val gold = if (month in 5..11) hx("#C8A45A") else hx("#8EA254"); land(Outline(44, 82, 50, 76, 56, 68, 62, 61, 70, 55), 45, cols, shore + 2, gold, hx("#7A7A50"), 982); hz = 0f
+        val red = hx("#D04A2E"); val dk = hx("#A83A26"); fun deck(c: Int) = (76 + (c - 35) * -.06).roundToInt()
+        for ((c0, t, b) in listOf(Triple(12, 34, 92), Triple(52, 42, 86))) { val w = if (c0 == 12) 5 else 4; for (r in t..b) for (j in 0 until w) if (j == 0 || j == w - 1 || (r - t) % 10 < 2 || r > deck(c0) + 1 && (r + j) % 4 == 0) put(r, c0 + j, if (j == w - 1) dk else red, if (j == w - 1) .8 else -.4); for (r in b + 1..b + 3) for (j in -1..w) put(r, c0 + j, hx("#A8A294")) }
+        fun cable(c: Int) = when { c < 12 -> 35 + (12 - c) * 2.9; c > 55 -> 43 + (c - 55) * 2.2; else -> { val u = (c - 14.0) / 39; 35 + 8 * u + 150 * u * (1 - u) } }
+        for (c in 0 until cols) { val y = cable(c); val d = deck(c); if (y < d) { put(y.roundToInt(), c, red); if (c % 3 == 0) for (r in y.roundToInt() + 1 until d) put(r, c, Px.mix(red, hx("#D8B8A0"), .35)) }; put(d, c, red); put(d + 1, c, dk); if (c % 2 == 0) put(d + 2, c, dk) }
+        lamp(33, 14, RED, .7, 3.0); lamp(41, 54, RED, .7, 3.0); for (c in listOf(4, 22, 32, 42, 62)) lamp(deck(c) - 2, c, amber, .7, 4.0)
+        // the cliff on the left with cypresses, the island with its prison
+        land(Outline(0, 112, 8, 116, 14, 124, 20, 134, 24, 146), 0, 23, rows, gold, hx("#8A7A54"), 984); for ((r, c) in listOf(113 to 3, 117 to 9, 129 to 15)) { tree(r, c, 2, hx("#3E5E44")); }
+        for (k in 0..3) for (c in 34 + k..50 - k) put(102 - k, c, if (k == 0) hx("#6E675C") else hx("#9A8E70")); fill(95, 98, 38, 46, hx("#E0D8C4")); for (c in 39..45 step 2) window(96, c); for (r in 90..97) put(r, 36, hx("#F0ECE0")); g.beacon = null; fx("beam", 89, 36, 12)
+        for ((k, v) in listOf("#F4F1E6", "#3A6A9A", "#F2C83A").withIndex()) move(Mover(arrayOf(".vv.", "Tvvh"), P('v' to v, 'T' to "#E0483A", 'h' to "#FFF2C8"), 74, 0, cols, 12_000L + k * 2_500, k * 5_000L, 4_000, lights = "hT", climb = -1))
+        move(Mover(SHIP, P('w' to "#F4F1E6", 'o' to "#3A4650", 'r' to "#C8452E", 'g' to "#3E8A62", 'b' to "#2F6AA8", 'y' to "#E8B83A", 'h' to "#22365A"), 91, 0, cols, 120_000, floats = true)); sail(112, 90_000, off = 10_000); sail(126, 130_000, "#2F6A9A")
+        if (cover < .8) fx("fog", 66, 14, if (cover > .4) 6 else 4); birds(48); art(134, 34, arrayOf("..kk.", "kkkke"), P('k' to "#4A3E36", 'e' to "#6A5A4E"))
+    }
+}
+
+/** Towers crowded under the Peak, a junk with red sails, at eight in the evening the lasers. */
+class Hongkong(g: Grid) : Kit(g) {
+    override fun scene() {
+        range(Outline(0, 58, 12, 50, 22, 45, 32, 41, 40, 44, 50, 50, 60, 48, 70, 55), hx("#5E8266"), .42, 990, snow = false); hz = .2f; for (k in 0..9) high(58 + (k * 5) % 7, 8 + k * 6, 3, 7 + k % 4, hx("#B8BCB8"), k); hz = .06f
+        val v = listOf("#8A9AA6", "#A8B0AC", "#6E8494", "#B8AE9A", "#7A8E9A", "#94A4A8"); var c = 0; var i = 0; while (c < cols) { val w = 4 + (hs(i, 1, 992) * 3).toInt(); high(82, c, w, 18 + (hs(i, 2, 992) * 14).toInt(), hx(v[i % 6]), i); c += w; i++ }
+        // three towers one knows: the blades, the zigzag of glass, the tall one by the harbour
+        high(82, 14, 7, 42, hx("#9AAEB8"), 41); for (k in 0..3) for (x in 15 + k..19 - k / 2) put(39 - k, x, hx("#C8D4D8")); for (r in 41..81) for (x in 38..45) { val m = (r - 41) % 10; put(r, x, if (abs((x - 38) - m * .78) < .9 || abs((45 - x) - m * .78) < .9) hx("#E4ECEE") else hx("#5E7E90"), if (x > 43) .8 else -.5) }; for (r in 34..40) { put(r, 40, hx("#E4ECEE")); if (r > 36) put(r, 43, hx("#E4ECEE")) }
+        high(82, 56, 8, 46, hx("#8494A0"), 42); for (x in 57..62 step 2) put(35, x, hx("#C8D0D4")); hz = 0f
+        if (lampsOn > .2) for ((k, p) in listOf(66 to 2, 60 to 25, 64 to 31, 58 to 49, 62 to 66, 44 to 17, 42 to 59).withIndex()) { val n = hx(listOf("#FF4A8A", "#4AD8FF", "#FFC83A", "#8AFF7A", "#FF6A3A", "#B88AFF", "#4AD8FF")[k]); for (y in 0..3) for (x in 0..1) put(p.first + y, p.second + x, n, 0.0, LIGHT); lamps += Lamp(p.first + 1.0, p.second + .5, .9 * lampsOn, n, 6.0); shine += doubleArrayOf(76.0, p.second.toDouble(), lampsOn, n.toDouble()) }
+        stripe(82, 0, cols, hx("#8E8A80")); posts(82, 10, 24, 36, 52, 66)
+        fx("laser", 50, 8, 62)
+        val junk = arrayOf(".......m........", "..r....rrr......", ".rrr...rrrrr..r.", ".rrrr..rrrrr..rr", ".rRRR..RRRRR..Rr", ".rrrr..rrrrrr.rr", ".rRRR..RRRRRR.RR", "..rrr..rrrrrr.rr", "...m...m......m.", "bb.m...m.....mb.", ".bbbbbbbbbbbbbbb", "..bbbbbbbbbbbb..")
+        move(Mover(junk, P('m' to "#6A4A30", 'r' to "#C8322A", 'R' to "#9A2420", 'b' to "#6A4428"), 116, 0, cols, 130_000, 20_000, floats = true)); move(Mover(arrayOf("....k.......", "..wwwwwwww..", ".wowowowowo.", "gggggggggggg", ".gggggggggg."), P('k' to "#2A2A2A", 'w' to "#F4F1E6", 'o' to (if (g.night) "#FFDC90" else "#3A4650"), 'g' to "#2F6A4A"), 96, 0, cols, 60_000, floats = true, lights = "o")); boat(130, 70_000, "#E8E0D0"); birds(52, true)
+    }
+}
+
+/** Three red buttes in the desert, the road, riders, dust. */
+class MonumentValley(g: Grid) : Kit(g) {
+    override fun scene() {
+        dry(); range(Outline(0, 77, 16, 74, 30, 77, 48, 75, 70, 77), hx("#A87A72"), .5, 1000, 90, false)
+        val sand = hx("#C8683E"); val dark = hx("#A04E30")
+        fun butte(c0: Int, w: Int, t: Int, foot: Int, spread: Int, k: Int, thumb: Boolean = false) {
+            for (r in t..foot) for (c in c0 - w..c0 + w) { val edge = abs(c - c0) - w + .8 * Noise.soft(r / 4.0, k + (if (c < c0) 0.0 else 7.0), 1002); if (edge > 0) continue; val crack = Noise.soft(c / 1.2, r / 14.0, 1003 + k); put(r, c, Px.mul(if (r < t + 2) hx("#D8886A") else if (crack > .66) hx("#8A3E28") else if (crack < .3) hx("#D87A4E") else hx("#B8583A"), .94 + .1 * hs(r, c, 1004)), if (c > c0 + w / 3) 1.0 else if (crack > .6) .6 else -.6) }
+            if (thumb) for (r in t + 6..foot) for (c in c0 - w - 3..c0 - w - 2) put(r, c, if (c == c0 - w - 2) hx("#8A3E28") else hx("#C8683E"), -.4)
+            for (r in foot + 1..foot + 9) for (c in c0 - w - (r - foot) * spread / 9 - 1..c0 + w + (r - foot) * spread / 9 + 1) put(r, c, Px.mul(if (Noise.soft(c / 3.0, (r + abs(c - c0) * .2) / 1.6, 1006) > .6) dark else sand, .94 + .1 * hs(r, c, 1007)), if (c > c0) .7 else -.5)
+        }
+        hz = .16f; butte(36, 4, 57, 76, 8, 1); hz = .06f; butte(14, 6, 46, 78, 11, 2, true); butte(58, 6, 49, 79, 10, 3); hz = 0f
+        land(Outline(0, 86, 20, 85, 44, 86, 70, 85), 0, cols, rows, sand, hx("#D88A58"), 1010, .5, flat = 1.6)
+        // sage and a dead tree
+        for (j in 0..70) { val r = 88 + (hs(j, 1, 1011) * 52).toInt(); val c = (hs(j, 2, 1011) * 70).toInt(); val w = 1 + (r - 88) / 26; for (x in -w..w) put(r, c + x, if (winter && hs(j, x, 5) > .5) snowC else hx("#8A9068")); if (r > 104) put(r - 1, c, hx("#9AA078")) }
+        art(128, 6, arrayOf("b...b...", ".b.b..b.", "..bb.b..", "...bb...", "...b....", "...b....", "...bb..."), P('b' to "#5A3E30"))
+        // the road to the horizon
+        for (r in 87 until rows) { val u = (r - 87) / 55.0; val m = 40 - 4 * u + 3 * sin(u * 4); val hw = .7 + 9 * u; for (c in (m - hw).roundToInt()..(m + hw).roundToInt()) put(r, c, if (abs(c - m) < .5 + u * .4 && r % 6 < 3) hx("#E8C860") else Px.mul(hx("#6E6664"), .94 + .1 * hs(r, c, 1012))) }
+        val rider = arrayOf("..h....", "..j..bb", "bbbbbb.", "bbbbb..", "b...b.."); for ((k, v) in listOf("#3A6A9A", "#E8D8B8", "#B8322A").withIndex()) move(Mover(rider, P('h' to "#4A3022", 'j' to v, 'b' to listOf("#6A3E26", "#2E2620", "#A8744A")[k]), 98, 0, cols, 70_000, k * 7_000L, 20_000, night = false, other = arrayOf("..h....", "..j..bb", "bbbbbb.", "bbbbb..", ".b.b...")))
+        fx("drift", 84, 138, 18, 40, 2, a = hx("#E8B08A")); if (lampsOn > .3) fx("sparks", 112, 60, 5).also { lamps += Lamp(112.0, 60.0, 1.4, amber, 10.0); for (x in 58..62) put(113, x, hx("#5A3A28")) }
+        move(Mover(arrayOf("b.......b", ".bbb.bbb.", "...bbb..."), P('b' to "#2E2622"), 40, 0, cols, 46_000, pause = 20_000, night = false, dry = true, bob = 4.0))
+    }
+}
+
+/** Dunes with sharp crests, a caravan on the ridge, an oasis with palms and tents. */
+class Sahara(g: Grid) : Kit(g) {
+    override fun scene() {
+        dry(); val a = hx("#E8B06A"); val b = hx("#C8844A")
+        fun dune(o: Outline, apex: Int, lean: Double, air: Float, k: Int, to: Int) { hz = air; for (c in 0 until cols) { val t = o.at(c).roundToInt(); for (r in t..min(to, rows - 1)) { val lee = c > apex + (r - o.at(apex)) * lean + 1.5 * sin(r / 5.0 + k); val rip = Noise.soft(c / 6.0, (r + sin(c / 5.0 + k) * 2) / 1.1, k); put(r, c, Px.mul(if (lee) b else a, .92 + .14 * rip), if (lee) 1.0 else -.6) } } }
+        dune(Outline(0, 72, 14, 68, 24, 65, 34, 69, 50, 73, 60, 70, 70, 72), 24, .6, .42f, 1020, 90)
+        dune(Outline(0, 82, 14, 78, 28, 73, 40, 68, 48, 64, 53, 67, 60, 73, 70, 78), 48, .5, .24f, 1022, 104)
+        dune(Outline(0, 80, 8, 76, 16, 74, 22, 78, 32, 85, 44, 90, 58, 92, 70, 90), 16, .8, .10f, 1024, 122)
+        // the oasis in the hollow
+        hz = .02f; for (r in 98..102) for (c in 38 - (r - 98)..60 + (r - 98) / 2) put(r, c, if (hs(r, c, 1026) > .75) hx("#A8D0D0") else hx("#4E9A9A")); for (c in 34..63) { if (hs(c, 1, 1027) > .3) put(97, c, hx("#6E8E48")); if (hs(c, 2, 1027) > .5) put(103, c, hx("#7E9A50")) }
+        for ((r, c, h) in listOf(Triple(98, 38, 9), Triple(97, 44, 11), Triple(98, 55, 10), Triple(97, 60, 8), Triple(103, 34, 8))) palm(r, c, h)
+        for ((c, v) in listOf(48 to "#8A3A2E", 63 to "#3E2E28")) for (k in 0..3) for (x in -k - 1..k + 1) put(93 + k, c + x, if (x % 3 == 0) hx("#E8D0A0") else hx(v), if (x > 0) .7 else -.4)
+        hz = 0f; dune(Outline(0, 112, 12, 107, 24, 104, 34, 108, 48, 116, 60, 121, 70, 124), 24, .7, 0f, 1028, rows); dune(Outline(0, 134, 20, 131, 40, 127, 52, 124, 60, 127, 70, 131), 52, .9, 0f, 1030, rows)
+        lamp(97, 51, amber, 1.3, 8.0); if (lampsOn > .3) fx("sparks", 96, 51, 4)
+        // the caravan walks along the ridge
+        val camel = arrayOf("...h.....", "..rjr..hh", ".brrrb.b.", "bbbbbbbb.", "bbbbbb...", "b.b.b.b.."); val c2 = arrayOf("...h.....", "..rjr..hh", ".brrrb.b.", "bbbbbbbb.", "bbbbbb...", ".b.b.b.b.")
+        for (k in 0..4) move(Mover(camel, P('h' to "#F0E8D8", 'j' to listOf("#2F4A8A", "#F0E8D8", "#8A2E2A", "#F0E8D8", "#2F6A5A")[k], 'r' to listOf("#B8322A", "#D8A02E", "#3A6A8A", "#B8322A", "#D8A02E")[k], 'b' to "#6E4426"), 114, 0, cols, 110_000, k * 15_500L, own = false, other = c2, beat = 500, climb = 5, oneWay = true))
+        fx("drift", 66, 130, 22, 50, 3, a = hx("#F0C890"))
+    }
+}
+
+/** The granite needles of Fitz Roy over a turquoise lagoon, wind, a condor; the seasons are turned round. */
+class Patagonien(g: Grid) : Kit(g) {
+    override fun scene() {
+        val air = 1 - Scene.smooth(1500.0, 24000.0, vis)
+        range(Outline(0, 60, 8, 55, 14, 59, 24, 62, 48, 60, 56, 54, 62, 57, 70, 52), hx("#8494A0"), .46 + .2 * air, 1040)
+        // needles: steep, warm granite
+        hz = (.12 + .3 * air).toFloat(); val o = Outline(6, 78, 10, 66, 13, 58, 15, 50, 17, 47, 18, 53, 20, 55, 22, 46, 24, 42, 25, 48, 27, 45, 29, 36, 31, 28, 33, 24, 35, 26, 37, 32, 39, 38, 41, 47, 43, 42, 45, 40, 47, 47, 49, 53, 52, 50, 54, 55, 58, 63, 63, 70, 68, 79)
+        for (c in 6..68) for (r in o.at(c).roundToInt() until shore) { val rib = Noise.soft(c / 1.5, r / 14.0, 1042); val ledge = Noise.soft(c / 3.0, (r + c * .5) / 2.0, 1043); val ice = r > 58 + 8 * Noise.soft(c / 4.0, 2.0, 1044) - (if (winter) 5 else 0); put(r, c, if (ice && ledge > .26 || ledge > .8) snowC else Px.mul(if (rib > .6) hx("#8E7A6E") else hx("#C0A690"), .92 + .14 * hs(r, c, 1045)), if (rib > .52) .9 else -.7) }
+        // the glacier tongue, moraine, woods of lenga
+        for (r in 66..80) for (c in 30 - (r - 66) / 3..40 + (r - 66) / 3) put(r, c, if (Noise.soft(c / 2.0, r / 1.3, 1046) > .62) hx("#9CC4D4") else hx("#E4EEF2"))
+        hz = .04f; val m = Outline(0, 71, 12, 74, 24, 79, 34, 81, 46, 80, 58, 75, 70, 70); land(m, 0, cols, shore, hx("#9A9284"), hx("#847C70"), 1048); hz = 0f
+        val lenga = if (month in 9..11) hx("#C8482A") else if (month in 12..12 || month <= 3) hx("#7A5A4A") else hx("#5E8448"); for (j in 0..26) { val c = (j * 2.7).toInt(); if (c !in 26..46) tree(80 - (hs(j, 1, 1050) * 3).toInt(), c, 1, Px.mul(lenga, .85 + .3 * hs(j, 2, 1050))) }
+        for (c in 0 until cols) if (hs(c, 4, 1051) > .35) put(shore - 1, c, hx("#A8A294"))
+        // the near shore: stones and a guanaco
+        land(Outline(0, 118, 14, 121, 26, 128, 36, 137, 42, 146), 0, 41, rows, hx("#A09684"), hx("#B8A878"), 1052); for (j in 0..14) tree(126 + (hs(j, 1, 1053) * 14).toInt(), (hs(j, 2, 1053) * 16).toInt(), 1, lenga)
+        art(121, 15, arrayOf("...bb", "....b", "....b", "bbbbb", "bbbbb", "b...b", "b...b"), P('b' to "#B87A48")); art(125, 23, arrayOf("bb...", "b....", "b....", "bbbbb", "bbbbb", "b...b"), P('b' to "#A86A3E"))
+        for ((r, c, w) in listOf(Triple(94, 50, 3), Triple(103, 58, 4), Triple(99, 12, 2))) for (k in 0..1) for (x in c - w + k..c + w - k) put(r - k, x, if (k == 1) hx("#F0F6F8") else hx("#A8D0DC"))
+        move(Mover(arrayOf("w.........w", ".bb.....bb.", "..bbbbbbb..", "....bbw...."), P('b' to "#22242A", 'w' to "#F0ECE0"), 46, 0, cols, 38_000, pause = 24_000, night = false, dry = true, bob = 3.0)); fx("drift", 84, 116, 14, 60, 1, a = hx("#E8F0F0")); fx("glint", 84, 112, 0, 69, 18)
+    }
+}

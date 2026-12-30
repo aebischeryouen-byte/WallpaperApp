@@ -16,7 +16,7 @@ class SceneWallpaperService : WallpaperService() {
 
     inner class SceneEngine : Engine() {
         private val handler = Handler(Looper.getMainLooper())
-        private val renderer = SceneRenderer(this@SceneWallpaperService) { schedule(0) }
+        private val renderer = SceneRenderer(this@SceneWallpaperService, SceneBus.wall) { schedule(0) }
         private var visible = false
         private val power by lazy { getSystemService(PowerManager::class.java) }
         private val frame = Runnable { drawFrame() }
@@ -85,15 +85,16 @@ class SceneWallpaperService : WallpaperService() {
         private fun drawFrame() {
             if (!visible) return
             val now = System.currentTimeMillis()
-            val isLive = live()
+            val isLive = live(); val t0 = System.nanoTime()
             var busy = false
             val holder = surfaceHolder
             val canvas = runCatching { holder.lockHardwareCanvas() }.getOrNull() ?: runCatching { holder.lockCanvas() }.getOrNull()
             if (canvas != null) {
                 try { busy = renderer.draw(canvas, now, isLive) } finally { runCatching { holder.unlockCanvasAndPost(canvas) } }
             }
+            if (isLive) SceneBus.wall.frame(t0)
             val next = when {
-                isLive || busy -> 66L
+                isLive || busy -> (Prefs.frameMs(this@SceneWallpaperService) - (System.currentTimeMillis() - now)).coerceAtLeast(4)
                 SceneBus.previewActive(now) -> SceneBus.previewUntil - now + 50
                 else -> 60_000L - now % 60_000L + 200
             }

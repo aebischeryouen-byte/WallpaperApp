@@ -27,7 +27,7 @@ import java.util.Date
 
 /** Live preview of the scene, as the wallpaper draws it. */
 class SceneView(ctx: Context) : View(ctx) {
-    private val renderer = SceneRenderer(ctx) { invalidate() }
+    private val renderer = SceneRenderer(ctx, SceneBus.app) { invalidate() }
     private val handler = Handler(Looper.getMainLooper())
     private val tick = Runnable { invalidate() }
     private val onBus: () -> Unit = { handler.post { renderer.reloadForecast(); invalidate() } }
@@ -38,14 +38,19 @@ class SceneView(ctx: Context) : View(ctx) {
     @android.annotation.SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: android.view.MotionEvent): Boolean { if (e.action == android.view.MotionEvent.ACTION_DOWN) { renderer.tap(e.x, e.y, System.currentTimeMillis()); return true }; return super.onTouchEvent(e) }
     override fun onDraw(canvas: Canvas) {
+        val t0 = System.nanoTime()
         renderer.draw(canvas, System.currentTimeMillis(), true)
-        handler.removeCallbacks(tick); handler.postDelayed(tick, 66)
+        SceneBus.app.frame(t0)
+        handler.removeCallbacks(tick); handler.postDelayed(tick, (Prefs.frameMs(context) - (System.nanoTime() - t0) / 1_000_000).coerceAtLeast(4))
     }
 }
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var preview: SceneView
+    private lateinit var placeButton: Button; private lateinit var meter: TextView
+    private val clock = Handler(Looper.getMainLooper())
+    private val measure = object : Runnable { override fun run() { showMeter(); clock.postDelayed(this, 2_000) } }
     private val ivory = Color.parseColor("#EDE8D5"); private val green = Color.parseColor("#7FCB94"); private val brass = Color.parseColor("#D9A441")
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -70,6 +75,8 @@ class MainActivity : Activity() {
         root.addView(frame)
         status = text("", 13f, green)
         root.addView(status)
+        placeButton = button("") { startActivity(Intent(this, PlacesActivity::class.java)) }
+        root.addView(placeButton)
         root.addView(button("Als Live Hintergrund setzen") {
             val i = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
                 .putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(this, SceneWallpaperService::class.java))
@@ -82,15 +89,6 @@ class MainActivity : Activity() {
         })
         root.addView(button("Wetter jetzt laden") { WeatherWorker.runNow(this); status.text = "Lade Wetter …" })
 
-        root.addView(text("Ort", 15f, ivory, true))
-        val place = RadioGroup(this)
-        (listOf("Automatisch (nach Standort)") + Place.names).forEachIndexed { i, s ->
-            place.addView(RadioButton(this).apply { text = s; id = 50 + i; setTextColor(ivory); typeface = Typeface.MONOSPACE; buttonTintList = android.content.res.ColorStateList.valueOf(green) })
-        }
-        place.check(51 + Prefs.place(this))
-        place.setOnCheckedChangeListener { _, id -> Prefs.of(this).edit().putInt("place", id - 51).apply(); SceneBus.changed(); preview.refresh(); showStatus() }
-        root.addView(place)
-
         root.addView(text("Animation", 15f, ivory, true))
         val mode = RadioGroup(this)
         listOf("Automatisch (Stromsparmodus: statisch)", "Immer live", "Immer statisch").forEachIndexed { i, s ->
@@ -99,6 +97,17 @@ class MainActivity : Activity() {
         mode.check(10 + Prefs.mode(this))
         mode.setOnCheckedChangeListener { _, id -> Prefs.of(this).edit().putInt("mode", id - 10).apply(); SceneBus.changed() }
         root.addView(mode)
+
+        root.addView(text("Bildrate", 15f, ivory, true))
+        val rate = RadioGroup(this)
+        listOf("Sparsam (8 Bilder pro Sekunde)", "Normal (15)", "Flüssig (30, braucht mehr Akku)").forEachIndexed { i, s ->
+            rate.addView(RadioButton(this).apply { text = s; id = 40 + i; setTextColor(ivory); typeface = Typeface.MONOSPACE; buttonTintList = android.content.res.ColorStateList.valueOf(green) })
+        }
+        rate.check(40 + Prefs.of(this).getInt("rate", 1))
+        rate.setOnCheckedChangeListener { _, id -> Prefs.of(this).edit().putInt("rate", id - 40).apply(); SceneBus.app.fps = 0.0; SceneBus.wall.fps = 0.0 }
+        root.addView(rate)
+        meter = text("", 12f, green)
+        root.addView(meter)
 
         root.addView(text("Datum testen (Ereignisse zeigen sich zu jeder Tageszeit)", 15f, ivory, true))
         val sim = RadioGroup(this)
@@ -118,7 +127,14 @@ class MainActivity : Activity() {
 
     private val onBus: () -> Unit = { runOnUiThread { showStatus() } }
 
-    override fun onResume() { super.onResume(); showStatus() }
+    override fun onResume() { super.onResume(); preview.refresh(); showStatus(); clock.post(measure) }
+    override fun onPause() { super.onPause(); clock.removeCallbacks(measure) }
+
+    /** How the phone copes: from this preview and, if it is set, from the wallpaper itself. */
+    private fun showMeter() {
+        fun line(n: String, m: SceneBus.Meter) = if (m.ms == 0.0) "$n: noch nichts gemessen" else "$n: %.1f ms pro Bild, %.0f Bilder/s, neues Bild %.0f ms".format(m.ms, m.fps, m.build)
+        meter.text = "Messung auf deinem Handy\n" + line("Vorschau", SceneBus.app) + "\n" + line("Hintergrund", SceneBus.wall)
+    }
     override fun onDestroy() { super.onDestroy(); SceneBus.forget(onBus) }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -139,7 +155,9 @@ class MainActivity : Activity() {
             if (f != null) append("  %.2f, %.2f".format(f.lat, f.lon))
             val pl = Prefs.place(this@MainActivity).let { if (it >= 0) it else Place.near(f?.lat ?: 46.5, f?.lon ?: 9.8) }
             val sd = WeatherRepo.snowDepth(this@MainActivity, pl, wx)
-            append("\nBild: ").append(Place.names[pl]).append(if (sd < 0) "" else ", Schnee %.0f cm".format(sd * 100)).append(if (pl == Place.BERGSEE && sd >= 0) " an deinem Standort" else "")
+            placeButton.text = "Ort: " + (if (Prefs.place(this@MainActivity) < 0) "Automatisch, " else "") + Place.names[pl]
+            if (pl == Place.STARTPLATZ) WeatherRepo.launch(this@MainActivity, System.currentTimeMillis())?.let { append("\nNächster Start: ").append(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it.first))).append(", ").append(it.second) }
+            append("\nBild: Wetter in 15 Minuten, ").append(Place.names[pl]).append(if (sd < 0) "" else ", Schnee %.0f cm".format(sd * 100)).append(if (pl == Place.BERGSEE && sd >= 0) " an deinem Standort" else "")
             val ice = WeatherRepo.iceCm(this@MainActivity, pl)
             if (pl == Place.BERGSEE || Place.isStMoritz(pl)) append(if (pl == Place.BERGSEE) "\nBergsee: " else "\nSt. Moritzersee: ").append(when { ice < 0 -> "noch unbekannt"; ice == 0.0 -> "offen"; ice < 10 -> "dünnes Eis, ca. %.0f cm (geschätzt)".format(ice); else -> "gefroren, ca. %.0f cm (geschätzt)".format(ice) })
         }

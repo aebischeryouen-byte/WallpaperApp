@@ -24,30 +24,38 @@ class Motion {
     private val smoke = ArrayList<FloatArray>()      // x, y, age
     private val bursts = ArrayList<FloatArray>()     // col, row, start, hue, seed
     private var lastSpawn = -1L
+    private val places = PlacesMotion(this)
     private val taps = ArrayList<FloatArray>()       // x, y, time, kind (0 water, 1 sky, 2 land)
     var forceFlashAt = -1L                           // for tests: a flash at this time
     var forceRareAt = -1L                            // for tests: rare guests show, this many ms in
 
-    private lateinit var g: Pen
-    private var pp = 1f; private var rd = 1f; private var dimF = 1.0; private var dayness = 1.0
+    internal lateinit var g: Pen
+    internal var pp = 1f; internal var rd = 1f; private var dimF = 1.0; private var dayness = 1.0
     private var gridCols = Scene.COLS; private var u = 1.0; private var tint: DoubleArray? = null       // u: how much finer the dots are than in the pixel places
 
     /** A colour in the light of the hour. */
-    private fun shaded(v: Int): Int { val t = tint ?: return Px.mul(v, dimF); return Px.rgb(Px.r(v) * t[0], Px.g(v) * t[1], Px.b(v) * t[2]) }
+    internal fun shaded(v: Int): Int { val t = tint ?: return Px.mul(v, dimF); return Px.rgb(Px.r(v) * t[0], Px.g(v) * t[1], Px.b(v) * t[2]) }
 
-    private fun c(s: String) = Px.hx(s)
-    private fun cx(col: Number) = col.toFloat() * pp + pp / 2
-    private fun tone(v: Int) = (0.55f + 0.75f * sqrt(Px.lum(v).toFloat())).coerceIn(0.55f, 1.12f)
+    internal fun c(s: String) = Px.hx(s)
+    internal fun cx(col: Number) = col.toFloat() * pp + pp / 2
+    internal fun tone(v: Int) = (0.55f + 0.75f * sqrt(Px.lum(v).toFloat())).coerceIn(0.55f, 1.12f)
+
+    private var land: IntArray? = null
+    /** The row a boat floats on while it is drawn: land that reaches further down stands in front of it. */
+    internal var floats = -1
+    private fun behind(col: Int, row: Int): Boolean { if (floats < 0) return false; val i = row * gridCols + col; val l = land ?: return false; return col in 0 until gridCols && i in l.indices && l[i] > floats }
+    internal fun isLand(col: Int, row: Int): Boolean { val l = land ?: return false; val i = row * gridCols + col; return col in 0 until gridCols && i in l.indices && l[i] >= 0 }
 
     /** One dot of the grid: clears the cell, then draws the color the way the scene does (halftone size). */
-    private fun cell(col: Int, row: Int, v: Int, alpha: Int = 255, light: Boolean = false) {
+    internal fun cell(col: Int, row: Int, v: Int, alpha: Int = 255, light: Boolean = false) {
+        if (behind(col, row)) return
         val x = cx(col); val y = cx(row)
         if (alpha >= 200) { if (tint == null) g.dot(x, y, rd * 1.28f, 0xFF000000.toInt()) else g.dot(x, y, rd * 1.42f, Px.mul(v, .74)) }      // covers what is behind
         g.dot(x, y, if (light) rd * 1.22f else rd * tone(v), v, alpha)
     }
 
     /** A soft light around a cell, laid over the dots of the grid so the picture stays made of dots. */
-    private fun glow(col: Int, row: Int, radius: Double, color: Int, alpha: Int) {
+    internal fun glow(col: Int, row: Int, radius: Double, color: Int, alpha: Int) {
         val n = ceil(radius).toInt()
         for (dr in -n..n) for (dc in -n..n) {
             val q = hypot(dr.toDouble(), dc.toDouble()) / radius; if (q >= 1 || col + dc !in 0 until gridCols) continue
@@ -56,7 +64,7 @@ class Motion {
     }
 
     /** Draws a sprite: rows of characters, '.' is empty; pal gives each character's color; upper case in lights is lit. */
-    private fun sprite(col: Int, row: Int, art: Array<String>, pal: Map<Char, Int>, flip: Boolean = false, alpha: Int = 255, lights: String = "", shade: Boolean = true, clip: IntRange = -50..500) {
+    internal fun sprite(col: Int, row: Int, art: Array<String>, pal: Map<Char, Int>, flip: Boolean = false, alpha: Int = 255, lights: String = "", shade: Boolean = true, clip: IntRange = -50..500) {
         val w = art.maxOf { it.length }
         for ((i, line) in art.withIndex()) for ((j, ch) in line.withIndex()) {
             val base = pal[ch] ?: continue
@@ -78,7 +86,7 @@ class Motion {
 
     fun draw(pen: Pen, d: SceneDyn, now: Long, live: Boolean, p: Float, bw: Int, h: Int) {
         g = pen; pp = p; rd = p * 0.4f; dayness = d.dayness; dimF = 0.55 + 0.37 * d.dayness
-        gridCols = d.cols; u = d.cols / Scene.COLS.toDouble(); tint = d.tint
+        gridCols = d.cols; u = d.cols / Scene.COLS.toDouble(); tint = d.tint; land = d.land; floats = -1
         val dt = if (lastFrame == 0L) 0f else ((now - lastFrame).coerceIn(0, 200)) / 1000f
         lastFrame = now
         val cols = d.cols
@@ -116,7 +124,7 @@ class Motion {
             for (j in 0 until 30) for (q in 0..1) {
                 val r = Random((slot - q) * 7919 + j * 104_729L); r.nextInt()
                 val dr = (if (d.place == Place.NYHAVN) 9 else 3) + r.nextInt(if (u < 1) 40 else 52); val hw = 2 + dr / 5; val col = (s[0] + (r.nextDouble() + r.nextDouble() - 1) * hw).roundToInt()
-                if (col in 0 until cols) g.dot(cx(col), cx(d.shoreRow + dr), rd * (if (q == 0) 1.05f else .7f), c(if (day) "#FFF2C8" else "#DCE4EC"), ((if (day) 210 else 130) * (1 - dr / 70.0) * (if (q == 0) 1.0 else .5)).toInt())
+                if (col in 0 until cols && !isLand(col, d.shoreRow + dr)) g.dot(cx(col), cx(d.shoreRow + dr), rd * (if (q == 0) 1.05f else .7f), c(if (day) "#FFF2C8" else "#DCE4EC"), ((if (day) 210 else 130) * (1 - dr / 70.0) * (if (q == 0) 1.0 else .5)).toInt())
             }
         }
         when (d.place) {
@@ -125,11 +133,14 @@ class Motion {
             Place.FRIBOURG -> fribourg(d, now, t, live)
             Place.ST_MORITZ_LAKE -> { lakeView(d, now, live); onTheLake(d, now, t) }
             Place.BERGSEE -> bergsee(d, now, live)
+            Place.STARTPLATZ -> pad(d, now, live)
+            in Place.PREIKESTOLEN..Place.LOFOTEN -> norway(d, now, live)
+            in Place.STARTPLATZ..99 -> places.draw(d, now, live)
             else -> stMoritz(d, now, t, live, bw, dt)
         }
 
         // shooting stars on clear nights
-        if (live && d.dayness < 0.2 && d.cover < 0.6) {
+        if (live && d.dayness < 0.2 && d.cover < 0.6 && !e.contains("inside")) {
             val slotLen = 15_000L; val slot = now / slotLen; val rnd = Random(slot * 31 + 7)
             if (rnd.nextDouble() < 0.45) {
                 val start = (rnd.nextDouble() * (slotLen - 1200)).toLong()
@@ -172,7 +183,7 @@ class Motion {
         // rain rings on open water
         if (live && d.precip == 2 && d.lakeState == 0) {
             val rr = Random(now / 250)
-            for (i in 0 until 6) g.ring(rr.nextFloat() * bw, shoreY + (4 + rr.nextInt((30 * u).toInt())) * pp, rd * (1 + rr.nextFloat() * 1.5f), rd * .3f, Px.rgb(160.0, 200.0, 220.0), 110)
+            for (i in 0 until 6) { val x = rr.nextFloat() * bw; val y = 4 + rr.nextInt((30 * u).toInt()); if (!isLand((x / pp).toInt(), d.shoreRow + y)) g.ring(x, shoreY + y * pp, rd * (1 + rr.nextFloat() * 1.5f), rd * .3f, Px.rgb(160.0, 200.0, 220.0), 110) }
         }
         eggs(d, now, t, live, bw, h)
         tapped(d, now, bw)
@@ -224,13 +235,13 @@ class Motion {
         arrayOf("...J..HH", "..JJ.HH.", "THHHHHH.", ".HHHHH..", "..L.L..."),
         arrayOf("...J..HH", "..JJ.HH.", "THHHHHH.", ".HHHHH..", "L.....L."))
     /** What floats on the lake of the realistic view shows upside down in the water, shaken a little. */
-    private fun mirror(col: Int, foot: Int, art: Array<String>, pal: Map<Char, Int>, flip: Boolean, now: Long) {
+    internal fun mirror(col: Int, foot: Int, art: Array<String>, pal: Map<Char, Int>, flip: Boolean, now: Long) {
         if (tint == null) return
         val h = art.size; val w = art.maxOf { it.length }
         for (k in 0 until h) {
             val line = art[h - 1 - k]; val sway = (sin(now / 420.0 + k * 1.3) * (.4 + k * .12)).roundToInt()
             if ((k * 7 + now / 300) % 5 == 0L) continue
-            for ((j, ch) in line.withIndex()) { val v = pal[ch] ?: continue; g.dot(cx(col + sway + if (flip) w - 1 - j else j), cx(foot + 1 + k), rd * tone(v), shaded(v), 120 - k * 9) }
+            for ((j, ch) in line.withIndex()) { val v = pal[ch] ?: continue; val x = col + sway + if (flip) w - 1 - j else j; if (!isLand(x, foot + 1 + k)) g.dot(cx(x), cx(foot + 1 + k), rd * tone(v), shaded(v), 120 - k * 9) }
         }
     }
 
@@ -442,13 +453,13 @@ class Motion {
     }
 
     /** The lamps in the water never stand still: dots of the columns flare up and go out. */
-    private fun shimmer(d: SceneDyn, now: Long) {
+    internal fun shimmer(d: SceneDyn, now: Long) {
         if (d.lakeState < 2 && d.streaks.isNotEmpty()) {
             val slot = now / 190
             for ((n, st) in d.streaks.withIndex()) for (w in 0..1) {
                 val r = Random((slot - w) * 7919 + n * 104_729L); r.nextInt(); if (r.nextInt(5) > 2) continue
                 val q = r.nextDouble(); val row = d.shoreRow + st[1] + (q * (st[2] - st[1])).toInt(); val x = st[0] + r.nextInt(3) - 1
-                if (x in 0 until d.cols) g.dot(cx(x), cx(row), rd * (if (w == 0) 1.15f else .95f), st[3], ((if (w == 0) 170 else 85) * (1 - q)).toInt())
+                if (x in 0 until d.cols && !isLand(x, row)) g.dot(cx(x), cx(row), rd * (if (w == 0) 1.15f else .95f), st[3], ((if (w == 0) 170 else 85) * (1 - q)).toInt())
             }
         }
     }
@@ -553,7 +564,93 @@ class Motion {
         }
     }
 
-    private fun wake(col: Int, row: Int, right: Boolean, len: Int) {
+    // ---------- the poster places: fjord, skerries, Landwasser, Lofoten ----------
+    private val redTrain = arrayOf("ggggggg.ggggggg.ggggggg.gggggg", "wwrwwrw.wwrwwrw.wwrwwrw.wwrwrc", "rrrrrrrkrrrrrrrkrrrrrrrkrrrrrH")
+    private val snekke = arrayOf("...ww..", "..www..", "hhhhhhh", ".hhhhh."); private val smack = arrayOf("...m....", ".m.m....", ".m.mcc..", ".mmmcc..", "bbbbbbbb", ".bbbbbb.")
+    private val fjordFerry = arrayOf("....r....", "...www...", ".wowowow.", "bbbbbbbbb", ".bbbbbbb.")
+
+    private fun crossing(now: Long, time: Long, offset: Long, c0: Int, c1: Int, w: Int): Pair<Int, Boolean> {
+        val q = now + offset; val right = (q / time) % 2 == 0L; val f = q % time / time.toDouble()
+        return (c0 - w + (if (right) f else 1 - f) * (c1 - c0 + 2 * w)).roundToInt() to right
+    }
+    private fun vessel(x: Int, row: Int, art: Array<String>, pal: Map<Char, Int>, right: Boolean, d: SceneDyn, now: Long, clip: IntRange = 0..200) {
+        floats = row; mirror(x, row, art, pal, !right, now); sprite(x, row - art.size + 1, art, pal, flip = !right, lights = if (d.night) "ow" else "", clip = clip)
+        val w = art.maxOf { it.length }; if (x + w / 2 in clip) wake(x + if (right) -1 else w, row, right, 4); floats = -1
+    }
+    private fun gulls(d: SceneDyn, now: Long, top: Int, v: Int) {
+        if (d.night || d.precip != 0) return
+        for (i in 0 until 4) { val a = now / (2600.0 + i * 420) + i * 1.7; val x = (d.cols * (.3 + .15 * i) + 11 * cos(a)).roundToInt(); val y = (top + i * 4 + 3 * sin(a * 1.3)).roundToInt()
+            sprite(x, y, if ((now / 260 + i) % 3 == 0L) arrayOf("b.b", ".b.") else arrayOf("...", "bbb"), mapOf('b' to v)) }
+    }
+    private fun norway(d: SceneDyn, now: Long, live: Boolean) {
+        val cols = d.cols; if (!live) return
+        shimmer(d, now)
+        d.flag?.let { f -> val s = if (d.windX < 0) -1 else 1; val w = (now / 260) % 3
+            for (i in 0..2) for (j in 1..5) cell(f[1] + j * s, f[0] + i + (if (w > 0 && j > 6 - w) 1 else 0), shaded(c(if (i == 1 || j == 2) "#28407A" else "#C8322A"))) }
+        when (d.place) {
+            Place.PREIKESTOLEN -> {
+                // people on the edge by day, most in summer
+                if (!d.night && d.precip == 0 && !d.storm) d.spots.forEach { s -> for (i in 0 until if (d.temp > 12) 13 else if (d.temp > 3) 6 else 2) {
+                    val r = Random(i * 733L + now / 45_000 * 17); r.nextInt(); val x = s[1] + r.nextInt(s[2] - s[1]); val y = s[0] - 1 + r.nextInt(3)
+                    cell(x, y, shaded(c(listOf("#E0483A", "#2F6FA8", "#E8A83A", "#3E8A62", "#E8E2D4")[r.nextInt(5)]))); cell(x, y - 1, shaded(c("#5A3E2E"))) } }
+                val (x, right) = crossing(now, 95_000, 0, 36, cols, 9)
+                vessel(x, d.shoreRow + 17, fjordFerry, mapOf('r' to c("#C8322A"), 'w' to c("#F4F1E6"), 'o' to c(if (d.night) "#FFDC90" else "#38444C"), 'b' to c("#2E4A6A")), right, d, now, 37..cols)
+                gulls(d, now, 44, c("#3E4A4C"))
+            }
+            Place.TREGDE -> {
+                val pal = mapOf('w' to c("#F4F1E6"), 'h' to c("#A8683A")); if (!d.storm) for (i in 0..1) { val (x, right) = crossing(now, 52_000L + i * 21_000, i * 30_000L, 0, cols, 8); vessel(x, d.shoreRow + 10 + i * 24 - (if (i == 0) 0 else 1), snekke, if (i == 0) pal else pal + ('h' to c("#2F6A8A")), right, d, now) }
+                if (d.temp > 8 && !d.storm && !d.night) { val (x, right) = crossing(now, 140_000, 50_000, 0, cols, 8); vessel(x, d.shoreRow + 47, boatNear, mapOf('m' to c("#9A8E78"), 's' to c("#F8F4E8"), 'S' to c("#DCD4C0"), 'j' to c("#D9662E"), 'h' to c("#F4F1E6"), 'H' to c("#C8322A")), right, d, now) }
+                // the lighthouse turns its beam
+                if (d.night) d.beacon?.let { b -> val a = now / 1_900.0; val s = cos(a); if (abs(s) > .3) for (j in 2..(22 * abs(s)).toInt()) { val x = b[1] + (if (s > 0) j else -j); for (q in -(j / 9)..j / 9) if (x in 0 until cols) g.dot(cx(x), cx(b[0] + q), rd * 1.1f, c("#FFF0B8"), (120 * abs(s) * (1 - j / 23.0)).toInt()) } }
+                gulls(d, now, 50, c("#F8F6EE"))
+            }
+            Place.LOFOTEN -> {
+                val (x, right) = crossing(now, 110_000, 0, 0, cols, 9); val pal = mapOf('m' to c("#8A8478"), 'c' to c("#F4F1E6"), 'b' to c("#2E5A7A"))
+                if (!d.storm) { vessel(x, d.shoreRow + 25, smack, pal, right, d, now); if (d.night) { cell(x + 3, d.shoreRow + 19, IVORY, light = true); glow(x + 3, d.shoreRow + 19, 3.0, IVORY, 90) } }
+                gulls(d, now, 56, c("#F8F6EE"))
+            }
+            Place.LANDWASSER -> d.rail?.let { rl ->
+                val k = now % 60_000L; val right = (now / 60_000L) % 2 == 0L; val len = redTrain[0].length; val lit = d.dayness < .6
+                if (k < 17_000) { val x = (if (right) -len + (rl[2] + len + 2) * (k / 17_000.0) else rl[2] + 1 - (rl[2] + len + 2) * (k / 17_000.0)).roundToInt()
+                    sprite(x, rl[0] - 2, redTrain, mapOf('g' to c("#B8BCBC"), 'w' to c(if (lit) "#FFDC90" else "#2E383E"), 'r' to c(if (lit) "#F05A44" else "#D0342A"), 'k' to c("#26282A"), 'c' to c("#2E383E"), 'H' to c("#FFF6D8")), flip = !right, lights = if (lit) "wH" else "", clip = rl[1]..rl[2] - 1)
+                    val n = if (right) x + len else x - 1; if (lit && n in rl[1]..rl[2]) glow(n, rl[0], 3.2, c("#FFF2C8"), 100) }
+                // the river runs
+                for (j in 0 until 14) { val r = Random((now / 240 - j % 2) * 7919 + j * 313L); r.nextInt(); val row = 104 + r.nextInt(32); g.dot(cx(25 + 3.5 * sin((row - 100) / 9.0) + (r.nextDouble() - .5) * (row - 101) * .6), cx(row), rd, shaded(IVORY), 120) }
+            }
+        }
+    }
+
+    // ---------- the launch pad ----------
+    private val rocket = arrayOf("...n...", "..nnn..", "..www..", "..wws..", "..kkk..", "..wws..", "..wws..", "..rrr..", "..wws..", "..wws..", "..wws..", "..kkk..", "n.wws.n", "wwwwsws", "wwwwsws", "wwwwsws", "wwrwsrs", "wwrwsrs", "wwwwsws", "wwwwsws", "wwwwsws", "kkwwskk", "wwkkkws", "o.ooo.o")
+    private fun pad(d: SceneDyn, now: Long, live: Boolean) {
+        // seconds since the launch: the real one, or a rehearsal every 90 seconds on a test date
+        val t = if (d.events.contains("demo")) now % 90_000L / 1000.0 - 30 else if (d.launchAt > 0) (now - d.launchAt) / 1000.0 else -1e6
+        val pal = mapOf('n' to c("#D9662E"), 'w' to c("#F4F1E8"), 's' to c("#C2C6C6"), 'k' to c("#2C3034"), 'r' to c("#C8382C"), 'o' to c("#4A4C50"))
+        val foot = 75; val up = if (t < 0) 0.0 else .16 * t * t
+        if (live && d.lakeState < 2) shimmer(d, now)
+        if (live && t > 0 && t < 150) {
+            // smoke rolls out over the pad and hangs in the air where it flew
+            for (j in 0 until 90) { val r = Random(j * 977L); r.nextInt(); val born = j * .10; val age = t - born; if (age < 0) continue
+                val x = 39 + (r.nextDouble() - .5) * (6 + min(age, 25.0) * 2.2) + d.windX * .006 * age; val y = 78 - r.nextDouble() * (3 + min(age, 20.0) * .5)
+                g.dot((x * pp).toFloat(), (y * pp).toFloat(), rd * (1.4f + min(age, 14.0).toFloat() * .13f), shaded(c(if (j % 3 == 0) "#D8D2C6" else "#F4F0E8")), (190 * (1 - age / 60).coerceIn(0.0, 1.0)).toInt()) }
+            for (j in 0 until 46) { val born = 3 + j * .5; val age = t - born; if (age < 0) continue; val r = Random(j * 131L); r.nextInt()
+                g.dot(((39 + (r.nextDouble() - .5) * (1.5 + age * .12) + d.windX * .008 * age) * pp).toFloat(), ((foot + 2 - .16 * born * born) * pp).toFloat(), rd * (1.3f + min(age, 20.0).toFloat() * .08f), shaded(IVORY), (170 * (1 - age / 80).coerceIn(0.0, 1.0)).toInt()) }
+        }
+        if (t > 26 && t < 1_800) return                                                     // it has flown, the pad stands empty
+        val row = (foot - rocket.size + 1 - up).roundToInt(); val lit = d.night
+        if (live && t > -3 && t < 26) {
+            val len = if (t < 0) 2 else 9
+            for (j in 0 until len) { val r = Random(now / 60 * 31 + j); val w = if (j < 5) 1 else 0; for (q in -w..w) if (r.nextInt(5) > 0) cell(39 + q, row + rocket.size + j, c(if (j < 2) "#FFFBE0" else if (j < 5) "#FFC84A" else "#FF7A2A"), 255 - j * 14, light = true) }
+            glow(39, row + rocket.size + 2, if (d.night) 15.0 else 7.0, c("#FFB850"), if (d.night) 150 else 80)
+            if (t > 0) for (j in 0 until 16) { val r = Random(now / 110 * 17 + j); g.dot(cx(36 + r.nextInt(7)), cx(d.shoreRow + 3 + r.nextInt(38)), rd * 1.1f, c("#FFB850"), if (d.night) 170 else 80) }
+        }
+        sprite(36, row, rocket, if (lit) pal.mapValues { Px.mul(it.value, .82) } else pal, shade = !lit)
+        if (t < 0) for (k in 0 until rocket.size) if ((k + (if (live) now / 400 else 0)) % 5 != 0L) for ((j, ch) in rocket[rocket.size - 1 - k].withIndex()) pal[ch]?.let { g.dot(cx(36 + j), cx(d.shoreRow + 6 + k), rd, shaded(it), 80 - k * 2) }
+        // cold vapour while it is being fuelled
+        if (live && (t > -3_600 && t < 0 || t < -90_000)) for (j in 0 until 7) { val k = (now + j * 520) % 3_600 / 3_600.0; g.dot(cx(40 + k * (3 + d.windX * .06) + j % 3), cx(foot - 9 - (j % 3) * 5 - k * 2), rd * (1 + k.toFloat()), shaded(IVORY), (120 * (1 - k)).toInt()) }
+    }
+
+    internal fun wake(col: Int, row: Int, right: Boolean, len: Int) {
         for (k in 0 until len) cell(col + if (right) -k else k, row, shaded(IVORY), (110 - k * 25).coerceAtLeast(10))
     }
 

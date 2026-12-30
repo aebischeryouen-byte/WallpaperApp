@@ -21,7 +21,7 @@ class FuzzTest {
         val r = Random(42); val codes = intArrayOf(0, 1, 2, 3, 45, 48, 51, 61, 65, 71, 75, 80, 85, 95, 99)
         val special = intArrayOf(1231, 101, 128, 207, 313, 328, 801, 815, 1031, 1206, 1224, 124, 214, 623)
         var most = 0; var slowest = 0L; var where = ""
-        for (i in 0 until 700) {
+        for (i in 0 until 1600) {
             val c = Calendar.getInstance(TimeZone.getTimeZone("Europe/Zurich")).apply { clear(); set(2027, r.nextInt(12), 1 + r.nextInt(28), r.nextInt(24), r.nextInt(60)) }
             if (i % 4 == 0) { val s = special[r.nextInt(special.size)]; c.set(Calendar.MONTH, s / 100 - 1); c.set(Calendar.DAY_OF_MONTH, s % 100) }
             val t = c.timeInMillis; val code = codes[r.nextInt(codes.size)]; val temp = -15.0 + r.nextInt(45)

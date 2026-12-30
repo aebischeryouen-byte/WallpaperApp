@@ -160,4 +160,14 @@ class MotionTest {
         frames("be_easter", inp(at(2027, 3, 28, 11, 0), summer, 3, 28, L, snowD = 0.0, ice = 0.0), List(2) { at(2027, 3, 28, 11, 0) / 40_000 * 40_000 + 6_000 + it * 300L })
         frames("be_santa", inp(at(2026, 12, 24, 19, 0), clear, 12, 24, L, snowD = .1, ice = 0.0), List(2) { at(2026, 12, 24, 19, 0) / 45_000 * 45_000 + 7_000 + it * 300L })
     }
+
+    @Test fun posters() {
+        val day = at(2027, 7, 15, 14, 0); val nt = at(2026, 12, 20, 20, 0)
+        for (p in Place.PREIKESTOLEN until Place.names.size) if (p != Place.STARTPLATZ) {
+            frames("po_$p", inp(day, summer, 7, 15, p, false, snowD = 0.0, ice = 0.0), List(3) { day / 120_000 * 120_000 + 24_500 + it * 3_300L })
+            frames("po_${p}n", inp(nt, clear, 12, 20, p, false, snowD = .1, ice = 0.0), List(2) { nt / 120_000 * 120_000 + 24_500 + it * 3_300L })
+        }
+        frames("po_start", inp(day, summer, 7, 15, Place.STARTPLATZ, snowD = 0.0, ice = 0.0), listOf(20L, 31L, 36L, 43L, 48L, 60L).map { day / 90_000 * 90_000 + it * 1000 })
+        frames("po_startn", inp(nt, clear, 12, 20, Place.STARTPLATZ, snowD = 0.0, ice = 0.0), listOf(20L, 34L, 42L).map { nt / 90_000 * 90_000 + it * 1000 })
+    }
 }

@@ -16,6 +16,9 @@ import java.util.concurrent.TimeUnit
 class WeatherWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val f = runCatching { WeatherRepo.refresh(applicationContext) }.getOrNull()
+        runCatching { WeatherRepo.refreshQuarters(applicationContext) }
+        SceneBus.changed()
+        runCatching { WeatherRepo.refreshLaunch(applicationContext) }
         runCatching { WeatherRepo.refreshIce(applicationContext) }
         runCatching { WeatherRepo.refreshStorm(applicationContext) }
         runCatching { WeatherRepo.refreshSnow(applicationContext) }

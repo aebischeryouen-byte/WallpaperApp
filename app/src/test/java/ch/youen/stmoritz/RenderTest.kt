@@ -97,4 +97,14 @@ class RenderTest {
         berg("d_nebel", at(2026, 11, 12, 11, 0), fog, 0.0, 0.0)
         berg("9_schneefall_nacht", at(2027, 1, 20, 21, 0), snow, 14.0, .2)
     }
+
+    @Test fun posters() {
+        File("build/poster").deleteRecursively()
+        for (p in Place.PREIKESTOLEN until Place.names.size) {
+            draw("poster", "${p}_1", at(2027, 7, 15, 13, 0), 13.0, summer, 7, 15, p, 0.0, 0.0)
+            draw("poster", "${p}_2", at(2027, 4, 5, 20, 0), 20.0, summer, 4, 5, p, 0.0, 0.0)
+            draw("poster", "${p}_3", at(2026, 12, 20, 20, 0), 20.0, clear, 12, 20, p, 0.0, .1)
+            draw("poster", "${p}_4", at(2027, 1, 20, 12, 0), 12.0, sunny, 1, 20, p, 0.0, .1)
+        }
+    }
 }

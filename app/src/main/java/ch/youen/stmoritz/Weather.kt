@@ -40,6 +40,15 @@ class Forecast(
         return hours.getOrNull(i) ?: current
     }
 
+    /** The hours alone, the ends of the hour blended: for a moment that lies between two of them. */
+    fun hourly(t: Long): Wx {
+        var i = 0; while (i + 1 < times.size && times[i + 1] <= t) i++
+        val a = hours.getOrNull(i) ?: return current; val b = hours.getOrNull(i + 1) ?: return a
+        val k = ((t - times[i]) / 3_600_000.0).coerceIn(0.0, 1.0); val n = if (k < .5) a else b
+        fun mix(x: Double, y: Double) = x + (y - x) * k
+        return Wx(mix(a.temp, b.temp), n.code, mix(a.cloud.toDouble(), b.cloud.toDouble()).toInt(), n.precip, n.snow, mix(a.wind, b.wind), n.windDir, mix(a.vis, b.vis), a.depth)
+    }
+
     fun sunriseOn(dayStart: Long) = sunrises.firstOrNull { it in dayStart until dayStart + DAY }
     fun sunsetOn(dayStart: Long) = sunsets.firstOrNull { it in dayStart until dayStart + DAY }
 
@@ -152,6 +161,60 @@ object WeatherRepo {
         } finally { con.disconnect() }
     }
 
+    /** How far the picture is ahead of the weather. */
+    const val AHEAD = 15 * 60_000L
+
+    /** The forecast in quarters of an hour, on its own so that the rest goes on without it. */
+    suspend fun refreshQuarters(ctx: Context) = withContext(Dispatchers.IO) {
+        val p = Prefs.of(ctx); val lat = p.getFloat("wx_lat", ST_MORITZ_LAT.toFloat()); val lon = p.getFloat("wx_lon", ST_MORITZ_LON.toFloat())
+        val body = get(String.format(Locale.US, "https://api.open-meteo.com/v1/forecast?latitude=%.3f&longitude=%.3f", lat, lon) +
+            "&minutely_15=temperature_2m,precipitation,snowfall,weather_code,wind_speed_10m,wind_direction_10m,visibility&timezone=auto&timeformat=unixtime&forecast_days=2") ?: return@withContext
+        if (JSONObject(body).has("minutely_15")) p.edit().putString("q_json", body).putLong("q_at", System.currentTimeMillis()).apply()
+    }
+
+    private fun get(url: String): String? {
+        val con = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 15_000; readTimeout = 15_000; setRequestProperty("User-Agent", "PixelPanorama/1.0 (Android)") }
+        return try { if (con.responseCode == 200) con.inputStream.bufferedReader().readText() else null } finally { con.disconnect() }
+    }
+
+    private var quarters: Pair<Long, JSONObject>? = null
+    /** The weather a quarter of an hour from now, for the picture. */
+    @Synchronized fun ahead(ctx: Context, f: Forecast, now: Long): Wx {
+        val t = now + AHEAD; val h = f.hourly(t); val p = Prefs.of(ctx); val at = p.getLong("q_at", 0)
+        if (now - at > 3 * 3_600_000L) return h
+        return runCatching {
+            if (quarters?.first != at) quarters = at to JSONObject(p.getString("q_json", "")!!).getJSONObject("minutely_15")
+            val q = quarters!!.second; val times = q.getJSONArray("time"); val i = (0 until times.length()).minByOrNull { kotlin.math.abs(times.getLong(it) * 1000 - t) }!!
+            if (kotlin.math.abs(times.getLong(i) * 1000 - t) > 20 * 60_000L) return h
+            fun v(k: String, d: Double) = q.optJSONArray(k)?.let { if (it.isNull(i)) d else it.optDouble(i, d) } ?: d
+            // the amounts are sums of a quarter of an hour, the picture reckons in hours
+            Wx(v("temperature_2m", h.temp), v("weather_code", h.code.toDouble()).toInt(), h.cloud, v("precipitation", h.precip / 4) * 4, v("snowfall", h.snow / 4) * 4, v("wind_speed_10m", h.wind), v("wind_direction_10m", h.windDir), v("visibility", h.vis), h.depth)
+        }.getOrDefault(h)
+    }
+
+    /** The next rocket launches of the world from Launch Library 2, only while the launch pad is shown. */
+    suspend fun refreshLaunch(ctx: Context) = withContext(Dispatchers.IO) {
+        if (Prefs.place(ctx) != Place.STARTPLATZ) return@withContext
+        val p = Prefs.of(ctx); val now = System.currentTimeMillis(); val age = now - p.getLong("launch_asked", 0)
+        val soon = launch(ctx, now)?.let { it.first - now < 100 * 60_000L } ?: false
+        if (age < (if (soon) 20 * 60_000L else 3 * 3_600_000L)) return@withContext
+        p.edit().putLong("launch_asked", now).apply()
+        val list = JSONObject(get("https://ll.thespacedevs.com/2.2.0/launch/upcoming/?limit=12&mode=list") ?: return@withContext).getJSONArray("results"); val out = org.json.JSONArray()
+        for (i in 0 until list.length()) {
+            val o = list.getJSONObject(i); val status = o.optJSONObject("status")?.optInt("id") ?: 0
+            if (status == 2 || status == 5) continue                                  // no fixed time yet, or on hold
+            val t = runCatching { java.time.Instant.parse(o.getString("net")).toEpochMilli() }.getOrNull() ?: continue
+            out.put(JSONObject().put("t", t).put("n", o.optString("name")))
+        }
+        p.edit().putString("launches", out.toString()).apply()
+    }
+
+    /** The launch the picture is about: the next one, or one that flew less than half an hour ago. */
+    fun launch(ctx: Context, now: Long): Pair<Long, String>? = runCatching {
+        val a = org.json.JSONArray(Prefs.of(ctx).getString("launches", "[]"))
+        (0 until a.length()).map { a.getJSONObject(it).let { o -> o.getLong("t") to o.getString("n") } }.filter { it.first > now - 30 * 60_000L }.minByOrNull { it.first }
+    }.getOrNull()
+
     fun iconFor(wx: Wx, day: Boolean) = when (wx.code) {
         0, 1 -> if (day) "sun" else "moon"
         2 -> if (day) "pcloud" else "ncloud"
@@ -216,30 +279,29 @@ object WeatherRepo {
         } finally { con.disconnect() }
     }
 
+    /** Where snow can lie: the number of the place, its latitude and longitude. */
+    private val SNOWY = listOf(Triple(0, 46.4985, 9.8384), Triple(1, 55.6798, 12.5907), Triple(2, 44.1067, 9.7290), Triple(3, 46.8065, 7.1630)) +
+        Spots.list.mapIndexed { i, s -> Triple(Place.PREIKESTOLEN + i, s.lat, s.lon) }.filter { !it.second.isNaN() }
+
     /** Real snow depth (m) at each place of the wallpaper, from Open-Meteo, every 3 hours. */
-    val PLACE_LAT = doubleArrayOf(46.4985, 55.6798, 44.1067, 46.8065); val PLACE_LON = doubleArrayOf(9.8384, 12.5907, 9.7290, 7.1630)
     suspend fun refreshSnow(ctx: Context) = withContext(Dispatchers.IO) {
         val p = Prefs.of(ctx)
-        if (System.currentTimeMillis() - p.getLong("snow_at", 0) < 3 * 3_600_000L) return@withContext
-        val url = "https://api.open-meteo.com/v1/forecast?latitude=" + PLACE_LAT.joinToString(",") + "&longitude=" + PLACE_LON.joinToString(",") + "&current=snow_depth"
-        val con = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 15_000; readTimeout = 15_000 }
-        try {
-            if (con.responseCode != 200) return@withContext
-            val arr = org.json.JSONArray(con.inputStream.bufferedReader().readText())
-            val e = p.edit()
-            for (i in 0 until arr.length()) {
-                val cur = arr.getJSONObject(i).optJSONObject("current") ?: continue
-                if (!cur.isNull("snow_depth")) e.putFloat("snow_$i", cur.getDouble("snow_depth").toFloat())
-            }
-            e.putLong("snow_at", System.currentTimeMillis()).apply()
-        } finally { con.disconnect() }
+        if (System.currentTimeMillis() - p.getLong("snow_at", 0) < 3 * 3_600_000L && p.getInt("snow_n", 0) == SNOWY.size) return@withContext
+        val e = p.edit(); var n = 0
+        for (part in SNOWY.chunked(20)) {
+            val arr = org.json.JSONArray(get("https://api.open-meteo.com/v1/forecast?latitude=" + part.joinToString(",") { it.second.toString() } + "&longitude=" + part.joinToString(",") { it.third.toString() } + "&current=snow_depth") ?: continue)
+            for (i in 0 until arr.length()) { val cur = arr.getJSONObject(i).optJSONObject("current") ?: continue; if (!cur.isNull("snow_depth")) e.putFloat("snow_${part[i].first}", cur.getDouble("snow_depth").toFloat()) }
+            n += part.size
+        }
+        if (n == SNOWY.size) e.putLong("snow_at", System.currentTimeMillis()).putInt("snow_n", n)
+        e.apply()
     }
 
     /** Snow depth in m at a place, or -1 if not known yet. The invented lake has the snow of the place where the phone is. */
     fun snowDepth(ctx: Context, at: Int, here: Wx?): Double {
         if (at == Place.BERGSEE) return here?.depth ?: -1.0
         val p = Prefs.of(ctx); val place = if (at == Place.ST_MORITZ_LAKE) Place.ST_MORITZ else at
-        return if (p.getLong("snow_at", 0) == 0L || !p.contains("snow_$place")) -1.0 else p.getFloat("snow_$place", 0f).toDouble()
+        return if (!p.contains("snow_$place")) -1.0 else p.getFloat("snow_$place", 0f).toDouble()
     }
 
     /** Estimated ice in cm on the lake of a place, or -1 if not known yet. */

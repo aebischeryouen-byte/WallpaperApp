@@ -13,7 +13,7 @@ import java.util.concurrent.Executors
 import kotlin.math.*
 
 /** Builds the dotted picture in the background and draws it with the moving parts on top. */
-class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
+class SceneRenderer(private val ctx: Context, private val meter: SceneBus.Meter, private val onReady: () -> Unit) {
     private var w = 0; private var h = 0
     private val exec = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
@@ -71,23 +71,25 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
         val sim = Prefs.simDate(ctx)
         val month = if (sim > 0) sim / 100 else cal.get(Calendar.MONTH) + 1
         val day = if (sim > 0) sim % 100 else cal.get(Calendar.DAY_OF_MONTH)
-        val at = place(lat, lon); val wx = f?.at(t)
+        val at = place(lat, lon); val wx = f?.let { if (SceneBus.previewActive() || abs(t - System.currentTimeMillis()) > 60 * 60_000L) it.at(t) else WeatherRepo.ahead(ctx, it, t) }
         return SceneInput(hour, h(f?.sunriseOn(dayStart), 7.8), h(f?.sunsetOn(dayStart), 17.0),
             Astro.sun(t, lat, lon), Astro.moon(t, lat, lon), wx, month, day, cloudShift, rows, t / 3_600_000L,
             if (sim > 0) -1.0 else WeatherRepo.iceCm(ctx, at), cal.get(Calendar.DAY_OF_WEEK), sim > 0, p.getInt("storm_g", 0),
-            at, cal.get(Calendar.YEAR), if (sim > 0) -1.0 else WeatherRepo.snowDepth(ctx, at, wx), lat)
+            at, cal.get(Calendar.YEAR), if (sim > 0) -1.0 else WeatherRepo.snowDepth(ctx, at, wx), lat, launchAt(at, t))
     }
 
+    private fun launchAt(place: Int, t: Long) = if (place == Place.STARTPLATZ) WeatherRepo.launch(ctx, t)?.first ?: 0L else 0L
+
     private fun buildBitmap(inp: SceneInput, z: Size, into: Bitmap?): Frame {
-        val res = Scene.build(inp)
+        val t0 = System.nanoTime(); val res = Scene.build(inp)
         val bmp = if (into != null && into.width == z.bw && into.height == z.bh) into else Bitmap.createBitmap(z.bw, z.bh, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp); c.drawColor(Color.BLACK)
         val pp = z.p; val rd = pp * 0.4f
         val pt = Paint(Paint.ANTI_ALIAS_FLAG)
-        if (z.place == Place.ST_MORITZ_LAKE || z.place == Place.BERGSEE) {
+        if (z.place == Place.ST_MORITZ_LAKE || Place.isPoster(z.place)) {
             // between the fine dots the picture shines through softly, so it looks almost like a photo; the coarse ones sit on tiles
             val small = Bitmap.createBitmap(IntArray(res.cols * res.rows) { Px.mul(res.color[it], .74) or (0xFF shl 24) }, res.cols, res.rows, Bitmap.Config.ARGB_8888)
-            c.drawBitmap(small, null, android.graphics.RectF(0f, 0f, res.cols * z.p, res.rows * z.p), if (z.place == Place.BERGSEE) null else Paint(Paint.FILTER_BITMAP_FLAG))
+            c.drawBitmap(small, null, android.graphics.RectF(0f, 0f, res.cols * z.p, res.rows * z.p), if (Place.isPoster(z.place)) null else Paint(Paint.FILTER_BITMAP_FLAG))
         }
         for (r in 0 until res.rows) for (col in 0 until res.cols) {
             val i = r * res.cols + col
@@ -98,6 +100,7 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
             val rad = when (res.size[i]) { Scene.SIZE_BIG -> rd * 1.22f; Scene.SIZE_SMALL -> rd * 0.7f; else -> rd * tone }
             c.drawCircle(col * pp + pp / 2, r * pp + pp / 2, rad, pt)
         }
+        meter.build = (System.nanoTime() - t0) / 1e6
         return Frame(bmp, res.dyn, z)
     }
 
@@ -112,7 +115,7 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
         val at = if (place() == Place.ST_MORITZ_LAKE) now - now % 12_000 else now          // the fine picture takes longer to build: at most every 12 seconds
         val shift = if (live) at / 1000.0 * (0.02 + wind * 0.004) else now / 60_000.0 * 0.6
         val step = if (z.place == Place.ST_MORITZ_LAKE) 2 else 1
-        val key = "${t / 60_000}|${z.place}|${(shift / step).toInt()}|${forecast?.fetchedAt}|${Prefs.simDate(ctx)}|${Prefs.place(ctx)}|$preview|$w|$h"
+        val key = "${t / 60_000}|${z.place}|${(shift / step).toInt()}|${forecast?.fetchedAt}|${Prefs.simDate(ctx)}|${Prefs.place(ctx)}|${launchAt(z.place, now)}|$preview|$w|$h"
         if (front == null) {
             front = buildBitmap(input(t, shift, z.rows), z, null); builtKey = key; builtT = t
         } else if (key != builtKey && !building) {

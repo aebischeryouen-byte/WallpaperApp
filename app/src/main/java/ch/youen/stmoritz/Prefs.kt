@@ -10,6 +10,9 @@ object Prefs {
     const val MODE_AUTO = 0; const val MODE_LIVE = 1; const val MODE_STATIC = 2
     fun mode(ctx: Context) = of(ctx).getInt("mode", MODE_AUTO)
 
+    /** Milliseconds between two pictures: sparing, normal, smooth. */
+    fun frameMs(ctx: Context) = longArrayOf(125, 66, 33)[of(ctx).getInt("rate", 1).coerceIn(0, 2)]
+
     /** A test date for the seasons: 0 off, else month*100 + day. */
     fun simDate(ctx: Context) = of(ctx).getInt("sim", 0)
 
@@ -23,6 +26,11 @@ object SceneBus {
     @Volatile var previewUntil = 0L       // when the preview ends
     @Volatile var previewSlot = -1
     const val PREVIEW_MS = 6_000L
+
+    /** Measured on this phone: how long a picture takes to draw, how many a second, how long a new background takes to paint. */
+    class Meter { var ms = 0.0; var fps = 0.0; var build = 0.0; private var last = 0L
+        fun frame(startNs: Long) { val now = System.nanoTime(); val d = (now - startNs) / 1e6; ms = if (ms == 0.0) d else ms * .95 + d * .05; if (last != 0L && now - last < 1_000_000_000L) { val f = 1e9 / (now - last); fps = if (fps == 0.0) f else fps * .95 + f * .05 }; last = now } }
+    val wall = Meter(); val app = Meter()
 
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
     fun listen(l: () -> Unit) { listeners += l }

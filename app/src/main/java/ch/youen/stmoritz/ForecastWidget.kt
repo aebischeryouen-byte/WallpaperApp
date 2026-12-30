@@ -87,6 +87,11 @@ class ForecastWidget : AppWidgetProvider() {
 
 /** A tap on a slot: show that hour in the wallpaper for a few seconds. */
 class PreviewReceiver : BroadcastReceiver() {
+    companion object {
+        private val main = Handler(Looper.getMainLooper())
+        private var end: Runnable? = null
+    }
+
     override fun onReceive(ctx: Context, intent: Intent) {
         val at = intent.getLongExtra("at", 0L)
         val slot = intent.getIntExtra("slot", -1)
@@ -102,10 +107,11 @@ class PreviewReceiver : BroadcastReceiver() {
         SceneBus.previewUntil = now + SceneBus.PREVIEW_MS
         ForecastWidget.updateAll(ctx)
         SceneBus.changed()
-        val pending = goAsync()
-        Handler(Looper.getMainLooper()).postDelayed({
-            if (!SceneBus.previewActive()) { SceneBus.previewSlot = -1; ForecastWidget.updateAll(ctx); SceneBus.changed() }
-            pending.finish()
-        }, SceneBus.PREVIEW_MS + 150)
+        // Return at once: a receiver that stays busy (goAsync) holds back the next tap until it ends.
+        val app = ctx.applicationContext
+        end?.let { main.removeCallbacks(it) }
+        end = Runnable {
+            if (!SceneBus.previewActive()) { SceneBus.previewSlot = -1; ForecastWidget.updateAll(app); SceneBus.changed() }
+        }.also { main.postDelayed(it, SceneBus.PREVIEW_MS + 150) }
     }
 }

@@ -456,7 +456,7 @@ class LakeView(private val g: Grid) {
             g.col[i] = v
         }
         g.tint = doubleArrayOf(er0(0), er0(1), er0(2))
-        if (floodOn) g.run = path.map { intArrayOf(it[0].roundToInt(), it[1].roundToInt()) }
+        if (g.snowAmt > 0) g.run = path.map { intArrayOf(it[0].roundToInt(), it[1].roundToInt()) }
     }
     /** The light at the lake, without lamps. */
     private fun er0(k: Int): Double { val sun = SUN_F * sunlit(0.0); return amb[k] * (1 - .3 * sun) + sunCol[k] * sun }

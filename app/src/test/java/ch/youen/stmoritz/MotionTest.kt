@@ -71,7 +71,8 @@ class MotionTest {
         val jul = at(2027, 7, 15, 14, 0); val feb = at(2027, 2, 7, 13, 0); val jan = at(2027, 1, 28, 21, 30); val jn = at(2027, 1, 15, 12, 0)
         val mar = at(2027, 3, 14, 10, 0); val nye = at(2026, 12, 31, 23, 59); val ev = at(2026, 12, 20, 18, 10); val ngt = at(2026, 12, 30, 1, 0)
         frames("boats", inp(jul, summer, 7, 15), List(5) { jul + it * 1500L })
-        frames("horses", inp(feb, sunny, 2, 7), List(5) { feb + it * 400L })
+        frames("horses", inp(feb, sunny, 2, 7), List(5) { feb / 1_200_000 * 1_200_000 + 100_000 + it * 110L })
+        frames("skijor", inp(feb, sunny, 2, 7), List(4) { feb / 1_200_000 * 1_200_000 + 700_000 + it * 110L })
         frames("cars", inp(jan, clear, 1, 28), List(5) { jan + it * 500L })
         frames("marathon", inp(mar, sunny, 3, 14), List(3) { mar + it * 700L })
         frames("skaters", inp(jn, sunny, 1, 15), List(4) { jn + it * 1500L })
@@ -141,6 +142,8 @@ class MotionTest {
         frames("re_lift", inp(mor, sunny, 12, 30, L, false, snowD = .48, ice = 12.0), List(6) { mor + it * 45_000L })
         val eve = at(2026, 12, 30, 17, 0)
         frames("re_lifteve", inp(eve, clear, 12, 30, L, false, snowD = .48, ice = 12.0), List(6) { eve + it * 45_000L })
+        frames("re_piste", inp(mor, sunny, 12, 30, L, false, snowD = .48, ice = 0.0), List(4) { mor + it * 700L })
+        frames("re_groom", inp(ev, clear, 12, 30, L, false, snowD = .48, ice = 0.0), List(3) { ev / 180_000 * 180_000 + 30_000 + it * 500L })
         frames("re_plane", inp(ev, clear, 12, 12, L, false, snowD = .4, ice = 0.0), span(ev, 420_000, 9000, 1000, 3))
     }
 

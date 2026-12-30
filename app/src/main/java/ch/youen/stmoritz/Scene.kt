@@ -28,6 +28,7 @@ data class SceneInput(
     val cloudShift: Double,      // cells the clouds have drifted
     val visRows: Int,
     val cloudSeed: Long,
+    val iceCm: Double = -1.0,  // estimated ice on the lake; -1 uses the calendar
 )
 
 /** The parts that move: drawn over the finished picture each frame. */
@@ -39,6 +40,7 @@ class SceneDyn(
     val precip: Int, val precipAmount: Double, // 0 none, 1 snow, 2 rain
     val windX: Double, val storm: Boolean,
     val iceColor: Int,
+    val shoreRow: Int, val cover: Double,
 )
 
 class SceneResult(val cols: Int, val rows: Int, val color: IntArray, val size: ByteArray, val dyn: SceneDyn)
@@ -98,8 +100,15 @@ object Scene {
         val cover = (inp.wx?.cloud ?: 20) / 100.0
         val night = alt < -2
         val (snowAmt, tree, lakeState0) = season(inp.month, inp.day)
-        val lakeState = if (snowAmt == 0.0) 0 else lakeState0
-        val cars = inp.month == 1 && inp.day >= 25 && lakeState == 2
+        val ice = inp.iceCm
+        val lakeState = when {
+            ice >= 10 -> 2
+            ice > 0 -> 1
+            ice == 0.0 -> 0
+            snowAmt == 0.0 -> 0
+            else -> lakeState0
+        }
+        val cars = inp.month == 1 && inp.day >= 25 && lakeState == 2 && (ice < 0 || ice >= 27)
         var skyTop = Px.mix(Px.hx("#01040A"), Px.hx("#143426"), dayness)
         var skyLow = Px.mix(Px.hx("#0D1C26"), Px.hx("#4C7B68"), dayness)
         skyLow = Px.mix(skyLow, Px.hx("#8A5A34"), dusk * 0.75)
@@ -194,17 +203,22 @@ object Scene {
             block(X(cd), Y(base), L(w) or 1, L(h), pid++, rt.nextDouble() < .45)
             cd += w + rt.nextInt(2)
         }
-        // the palace hotel: broad, mansard roof, two small corner turrets, no tall tower
+        // the palace hotel: mansard roof and a broad square tower with a wide pointed roof
         val gx = X(18); val gw = L(10) or 1; val gb = Y(74); val gh = L(9)
         block(gx, gb, gw, gh, pid++, false)
         val gt = gb - gh
         for (c in gx - 1..gx + gw) { put(gt - 1, c, SLATE_D); put(gt - 2, c, SLATE); put(gt - 3, c, snowOr(gt, c, Px.mul(SNOW, .9), SLATE)) }
         for (c in gx + 1 until gx + gw - 1 step 3) win(gt - 1, c, 990 + c)
-        for (tx in intArrayOf(gx - 1, gx + gw - 1)) {
-            for (r in gt - 5 until gt - 1) { put(r, tx, Px.mul(FACADE, .7)); put(r, tx + 1, Px.mul(FACADE, .58)) }
-            put(gt - 6, tx, SLATE); put(gt - 6, tx + 1, SLATE_D); put(gt - 7, tx, SLATE)
-            win(gt - 3, tx, 980 + tx)
+        val tw = 5; val tx0 = gx + gw - tw - 1; val tTop = gt - 9
+        for (r in tTop until gt) for (c in tx0 until tx0 + tw) put(r, c, Px.mul(FACADE, if (c < tx0 + tw / 2) .7 else .58))
+        win(tTop + 2, tx0 + 1, 981); win(tTop + 2, tx0 + 3, 982); win(tTop + 5, tx0 + 2, 983)
+        val roofH = 6
+        for (i in 0 until roofH) {                                   // wide pyramid roof, from 7 dots down to 1
+            val half = (roofH - 1 - i) * 3 / (roofH - 1)
+            val mid = tx0 + tw / 2
+            for (c in mid - half..mid + half) put(tTop - 1 - i, c, if (i == 0 && snowAmt > 0) Px.mul(SNOW, .85) else if (c <= mid) SLATE else SLATE_D)
         }
+        put(tTop - 1 - roofH, tx0 + tw / 2, Px.hx("#6A6A6A"))
         // village church: slim tower with a tall needle spire
         val ch = X(11)
         for (r in Y(54) until Y(72)) for (c in ch - 1..ch) put(r, c, Px.mul(FACADE, if (c == ch) .66 else .55))
@@ -379,6 +393,6 @@ object Scene {
         val amount = if (wx == null) 0.0 else max(wx.precip, wx.snow * 0.7).coerceAtLeast(if (precip > 0) 0.3 else 0.0)
         val windX = if (wx == null) 0.0 else -sin(Math.toRadians(wx.windDir)) * wx.wind
         return SceneResult(cols, rows, vc, vsz, SceneDyn(night, dayness, treeLights, antenna.filter { it[0] in 0 until rows }, cars, track, precip, amount, windX,
-            wx != null && wx.code >= 95, Px.mix(iceFar, iceNear, .5)))
+            wx != null && wx.code >= 95, Px.mix(iceFar, iceNear, .5), shore, cover))
     }
 }

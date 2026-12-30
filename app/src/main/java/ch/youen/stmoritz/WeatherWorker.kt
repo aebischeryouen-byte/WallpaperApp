@@ -16,6 +16,7 @@ import java.util.concurrent.TimeUnit
 class WeatherWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val f = runCatching { WeatherRepo.refresh(applicationContext) }.getOrNull()
+        runCatching { WeatherRepo.refreshIce(applicationContext) }
         ForecastWidget.updateAll(applicationContext)
         SceneBus.changed()
         return if (f != null) Result.success() else Result.retry()

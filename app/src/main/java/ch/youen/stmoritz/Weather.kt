@@ -78,8 +78,8 @@ enum class SlotKind { NOW, HOUR, RISE, SET }
 data class Slot(val time: Long, val kind: SlotKind, val wx: Wx, val label: String, val icon: String)
 
 object WeatherRepo {
-    private const val ST_MORITZ_LAT = 46.4985
-    private const val ST_MORITZ_LON = 9.8384
+    const val ST_MORITZ_LAT = 46.4985
+    const val ST_MORITZ_LON = 9.8384
 
     fun load(ctx: Context): Forecast? {
         val p = Prefs.of(ctx)
@@ -178,4 +178,37 @@ object WeatherRepo {
         f.sunsetOn(dayStart)?.let { if (it > now) list += Slot(it, SlotKind.SET, f.at(it), label(it), "set") }
         return list.sortedBy { it.time }.take(6)
     }
+
+    /**
+     * Ice on Lake St. Moritz, estimated once a day from the real daily mean temperatures there
+     * (last 92 days, Open-Meteo). The lake first has to give off heat, then ice grows by Stefan's law
+     * and melts on warm days. No official source publishes the ice state as data.
+     */
+    suspend fun refreshIce(ctx: Context) = withContext(Dispatchers.IO) {
+        val p = Prefs.of(ctx)
+        if (System.currentTimeMillis() - p.getLong("ice_at", 0) < 12 * 3_600_000L) return@withContext
+        val url = "https://api.open-meteo.com/v1/forecast?latitude=$ST_MORITZ_LAT&longitude=$ST_MORITZ_LON" +
+            "&daily=temperature_2m_mean&past_days=92&forecast_days=1&timezone=Europe%2FZurich"
+        val con = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 15_000; readTimeout = 15_000 }
+        try {
+            if (con.responseCode != 200) return@withContext
+            val temps = JSONObject(con.inputStream.bufferedReader().readText()).getJSONObject("daily").getJSONArray("temperature_2m_mean")
+            var cold = 0.0; var ice = 0.0
+            for (i in 0 until temps.length()) {
+                if (temps.isNull(i)) continue
+                val t = temps.getDouble(i)
+                if (ice <= 0) {
+                    cold = if (t < 0) cold - t else maxOf(0.0, cold - t * 0.5)
+                    if (cold > 80 && t < 0) ice = 0.5
+                } else {
+                    ice = if (t < 0) kotlin.math.sqrt(ice * ice + 2.2 * 2.2 * -t) else maxOf(0.0, ice - 0.6 * t)
+                    if (ice <= 0) cold = 40.0
+                }
+            }
+            p.edit().putFloat("ice_cm", ice.toFloat()).putLong("ice_at", System.currentTimeMillis()).apply()
+        } finally { con.disconnect() }
+    }
+
+    /** Estimated ice in cm, or -1 if not known yet. */
+    fun iceCm(ctx: Context): Double = Prefs.of(ctx).let { if (it.getLong("ice_at", 0) == 0L) -1.0 else it.getFloat("ice_cm", 0f).toDouble() }
 }

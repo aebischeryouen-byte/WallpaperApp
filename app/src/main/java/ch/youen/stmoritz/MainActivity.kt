@@ -125,6 +125,8 @@ class MainActivity : Activity() {
                 DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(f.fetchedAt))))
             append("\nStandort: ").append(if (!loc) "aus (St. Moritz)" else if (bg) "an, auch im Hintergrund" else "an, nur wenn die App offen ist")
             if (f != null) append("  %.2f, %.2f".format(f.lat, f.lon))
+            val ice = WeatherRepo.iceCm(this@MainActivity)
+            append("\nSt. Moritzersee: ").append(when { ice < 0 -> "noch unbekannt"; ice == 0.0 -> "offen"; ice < 10 -> "dünnes Eis, ca. %.0f cm (geschätzt)".format(ice); else -> "gefroren, ca. %.0f cm (geschätzt)".format(ice) })
         }
     }
 }

@@ -91,7 +91,13 @@ class PreviewReceiver : BroadcastReceiver() {
         val at = intent.getLongExtra("at", 0L)
         val slot = intent.getIntExtra("slot", -1)
         val now = System.currentTimeMillis()
-        SceneBus.previewAt = if (slot == 0) now else at
+        if (slot == 0 || (SceneBus.previewActive(now) && slot == SceneBus.previewSlot)) {
+            // "Jetzt", or the slot already shown: back to now at once
+            SceneBus.previewUntil = 0; SceneBus.previewSlot = -1
+            ForecastWidget.updateAll(ctx); SceneBus.changed(); return
+        }
+        // a new slot replaces the one shown, and the countdown starts again
+        SceneBus.previewAt = at
         SceneBus.previewSlot = slot
         SceneBus.previewUntil = now + SceneBus.PREVIEW_MS
         ForecastWidget.updateAll(ctx)

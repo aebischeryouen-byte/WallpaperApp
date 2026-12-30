@@ -22,6 +22,7 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
     @Volatile private var dyn: SceneDyn? = null
     @Volatile private var building = false
     private var builtKey = ""
+    private var builtT = 0L
     private var fadeFrom: Bitmap? = null
     private var fadeStart = 0L
     private var forecast: Forecast? = null
@@ -55,7 +56,8 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
         val month = if (sim > 0) sim / 100 else cal.get(Calendar.MONTH) + 1
         val day = if (sim > 0) sim % 100 else cal.get(Calendar.DAY_OF_MONTH)
         return SceneInput(hour, h(f?.sunriseOn(dayStart), 7.8), h(f?.sunsetOn(dayStart), 17.0),
-            Astro.sun(t, lat, lon), Astro.moon(t, lat, lon), f?.at(t), month, day, cloudShift, rows, t / 3_600_000L)
+            Astro.sun(t, lat, lon), Astro.moon(t, lat, lon), f?.at(t), month, day, cloudShift, rows, t / 3_600_000L,
+            if (sim > 0) -1.0 else WeatherRepo.iceCm(ctx))
     }
 
     private fun buildBitmap(inp: SceneInput, into: Bitmap?): Pair<Bitmap, SceneDyn> {
@@ -84,17 +86,18 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
         val shift = if (live) now / 1000.0 * (0.02 + wind * 0.004) else now / 60_000.0 * 0.6
         val key = "${t / 60_000}|${shift.toInt()}|${forecast?.fetchedAt}|${Prefs.simDate(ctx)}|$preview|$w|$h"
         if (front == null) {
-            val (b, d) = buildBitmap(input(t, shift, rows), null); front = b; dyn = d; builtKey = key
+            val (b, d) = buildBitmap(input(t, shift, rows), null); front = b; dyn = d; builtKey = key; builtT = t
         } else if (key != builtKey && !building) {
             building = true
-            val wasPreview = builtKey.contains("|true|") != preview
+            val jump = abs(t - builtT) > 20 * 60_000L
+            builtT = t
             val inp = input(t, shift, rows); val target = back
             builtKey = key
             exec.execute {
                 val (b, d) = buildBitmap(inp, target)
                 main.post {
                     synchronized(this) {
-                        if (live && wasPreview) { fadeFrom = front?.copy(Bitmap.Config.ARGB_8888, false); fadeStart = System.currentTimeMillis() }
+                        if (live && jump) { fadeFrom = front?.copy(Bitmap.Config.ARGB_8888, false); fadeStart = System.currentTimeMillis() }
                         back = front; front = b; dyn = d
                     }
                     building = false
@@ -150,6 +153,51 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
                 if (d.night) for (k in 1 until 7) {
                     paint.alpha = ((0.55 - k * 0.07) * 255).toInt().coerceAtLeast(0)
                     for (dy in -(k / 3)..(k / 3)) { paint.color = Px.hx("#FFF6D8"); paint.alpha = ((0.5 - k * 0.06) * 255).toInt().coerceAtLeast(0); c.drawCircle(front + dirx * k * pp, y + dy * pp, rd, paint) }
+                    paint.alpha = 255
+                }
+            }
+        }
+        // a car driving along the lake road now and then
+        if (live) {
+            val cycle = 26_000L; val k = now % cycle; val pass = now / cycle
+            if (k < 11_000) {
+                val dir = if (pass % 2 == 0L) 1 else -1
+                val prog = k / 11_000.0
+                val x = ((if (dir > 0) prog else 1 - prog) * (w + 8 * pp) - 4 * pp).toFloat()
+                val y = (d.shoreRow - 1) * pp + pp / 2
+                val body = if (d.night) Color.rgb(40, 44, 48) else Px.hx(if (pass % 3 == 0L) "#B8322A" else if (pass % 3 == 1L) "#E8E2D0" else "#2B5FA8")
+                val r = rd * .8f
+                for (j in 0 until 3) dot(c, x + j * pp * .8f, y, r, body)
+                dot(c, x + pp * .8f, y - pp * .7f, r * .9f, Px.mul(body, .8))
+                val head = if (dir > 0) x + 2 * pp * .8f + pp * .6f else x - pp * .6f
+                val tail = if (dir > 0) x - pp * .5f else x + 2 * pp * .8f + pp * .5f
+                dot(c, tail, y, r * .8f, Px.hx("#FF3A2C"))
+                dot(c, head, y, r * .9f, Px.hx("#FFF6D8"))
+                if (d.night) {
+                    paint.color = Px.hx("#FFF6D8")
+                    for (j in 1..4) { paint.alpha = (150 - j * 32); c.drawCircle(head + dir * j * pp * .9f, y, rd * .7f, paint) }
+                    paint.alpha = 90; c.drawCircle(head, y + pp * 2.2f, rd * .6f, paint); c.drawCircle(head, y + pp * 3.4f, rd * .5f, paint)
+                    paint.color = Px.hx("#FF3A2C"); paint.alpha = 90; c.drawCircle(tail, y + pp * 2.2f, rd * .5f, paint)
+                    paint.alpha = 255
+                }
+            }
+        }
+        // shooting stars on clear nights
+        if (live && d.dayness < 0.2 && d.cover < 0.6) {
+            val slotLen = 15_000L; val slot = now / slotLen; val rnd = Random(slot * 31 + 7)
+            if (rnd.nextDouble() < 0.45) {
+                val start = (rnd.nextDouble() * (slotLen - 1200)).toLong(); val k = now % slotLen - start
+                if (k in 0..900) {
+                    val x0 = (0.15 + rnd.nextDouble() * 0.7) * w; val y0 = (0.04 + rnd.nextDouble() * 0.22) * h
+                    val ang = Math.toRadians(if (rnd.nextBoolean()) 25.0 + rnd.nextDouble() * 20 else 135.0 + rnd.nextDouble() * 20)
+                    val len = 12 * pp; val prog = k / 900.0
+                    val hx = x0 + cos(ang) * len * prog; val hy = y0 + sin(ang) * len * prog
+                    val fade = if (prog > .7) (1 - prog) / .3 else 1.0
+                    paint.color = Px.hx("#FFF8E8")
+                    for (j in 0 until 7) {
+                        paint.alpha = (255 * fade * (1 - j / 7.0)).toInt().coerceIn(0, 255)
+                        c.drawCircle((hx - cos(ang) * j * pp * .9).toFloat(), (hy - sin(ang) * j * pp * .9).toFloat(), rd * (1f - j * .1f), paint)
+                    }
                     paint.alpha = 255
                 }
             }

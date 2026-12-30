@@ -127,6 +127,19 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
         lastFrame = now
         // antenna lights blink
         if (d.night && live && (now / 900) % 2 == 1L) for (a in d.antenna) dot(c, a[1] * pp + pp / 2, a[0] * pp + pp / 2, rd * 1.2f, Color.rgb(70, 22, 20))
+        // windows light up one by one: now and then a dark window glows up, stays a while, goes out
+        if (live && d.dayness < 0.6 && d.darkWindows.isNotEmpty()) {
+            val step = 2_500L; val life = 40_000L
+            val first = (now - life) / step + 1
+            for (sl in first..now / step) {
+                val rnd = Random(sl * 7919 + 3); val wv = d.darkWindows[rnd.nextInt(d.darkWindows.size)]
+                val age = now - sl * step
+                val k = when { age < 900 -> age / 900.0; age > life - 900 -> (life - age) / 900.0; else -> 1.0 }.coerceIn(0.0, 1.0)
+                val x = wv[1] * pp + pp / 2; val y = wv[0] * pp + pp / 2
+                paint.color = Px.hx("#FFD27A"); paint.alpha = (k * 70).toInt(); c.drawCircle(x, y, rd * 2.4f, paint)
+                paint.alpha = 255; dot(c, x, y, rd * 1.15f, Px.mix(Px.hx("#3A3328"), Px.hx("#FFD27A"), k))
+            }
+        }
         // tree lights twinkle
         if (live) for ((n, l) in d.treeLights.withIndex()) {
             val k = 0.55 + 0.45 * sin(now / 450.0 + n * 1.7)

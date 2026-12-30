@@ -41,6 +41,7 @@ class SceneDyn(
     val windX: Double, val storm: Boolean,
     val iceColor: Int,
     val shoreRow: Int, val cover: Double,
+    val darkWindows: List<IntArray> = emptyList(),
 )
 
 class SceneResult(val cols: Int, val rows: Int, val color: IntArray, val size: ByteArray, val dyn: SceneDyn)
@@ -62,7 +63,7 @@ object Scene {
 
     private val IVORY = Px.hx("#EDE8D5"); private val BRASS = Px.hx("#D9A441")
     private val SNOW = Px.hx("#C9D6D2"); private val ROCK = Px.hx("#34463F"); private val FIR = Px.hx("#163A27")
-    private val WARM = Px.hx("#FFC766"); private val WIN_OFF = Px.hx("#3A3328"); private val LAMP = Px.hx("#FFE2A0")
+    private val WARM = Px.hx("#FFD27A"); private val WIN_OFF = Px.hx("#3A3328"); private val LAMP = Px.hx("#FFE2A0")
     private val RED = Px.hx("#FF4A3C"); private val FACADE = Px.hx("#C9B79A"); private val SLATE = Px.hx("#5A6670")
     private val SLATE_D = Px.hx("#46525A"); private val MEADOW = Px.hx("#3F6A3A"); private val ROOF_SUMMER = Px.hx("#6B5B50")
     private val PATH_SUMMER = Px.hx("#6E6A5E"); private val SUN = Px.hx("#FFD43B"); private val MOON_DARK = Px.hx("#56627A")
@@ -171,15 +172,17 @@ object Scene {
             val r = Random(pid * 7919L + 17)
             val present = r.nextDouble() < 0.95
             val on = inp.sunsetH + r.nextDouble() * 1.5 - 0.4
-            val off = 21 + r.nextDouble() * 4.5
+            val off = 22 + r.nextDouble() * 5.0
             val morning = r.nextDouble() < 0.4
             val mOn = 6 + r.nextDouble(); val mOff = inp.sunriseH + 0.3 + r.nextDouble() * 0.5
             val h = inp.hour; val hh = if (h < 12) h + 24 else h
             return present && ((hh >= on && hh < off) || (morning && h >= mOn && h < mOff))
         }
+        val darkWindows = ArrayList<IntArray>()
         fun win(r: Int, c: Int, pid: Int) {
             if (c !in 0 until cols) return
             val on = windowLit(pid)
+            if (!on && r in 0 until rows) darkWindows += intArrayOf(r, c)
             put(r, c, if (on) WARM else WIN_OFF, if (on) LIGHT else LAND)
             if (on) lights += doubleArrayOf(r.toDouble(), c.toDouble(), 1.0)
         }
@@ -310,21 +313,6 @@ object Scene {
                 }
             }
         }
-        // a snowy fir branch reaching in from the left, between shore and widget, like in the videos
-        run {
-            val r0 = min(rows - 2, shore + 30); val len = 20; val br = Random(13)
-            for (k in 0 until len) {
-                val r = r0 - (k * .45).toInt(); val c = k
-                put(r, c, Px.hx("#2E2820"))
-                val tw = (4 - k / 6).coerceAtLeast(1)
-                for (side in intArrayOf(-1, 1)) for (j in 1..tw) {
-                    val rr = r + side * j; val cc = c + (j + 1) / 2
-                    put(rr, cc, if ((j + k) % 2 == 0) Px.hx("#1A3C2A") else Px.hx("#143222"))
-                    if (side < 0 && snowAmt > 0 && br.nextDouble() < .7) put(rr - 1, cc, Px.mul(SNOW, 1.05 - br.nextDouble() * .2))
-                }
-                if (snowAmt > 0 && br.nextDouble() < .5) put(r - 1, c, Px.mul(SNOW, 1.1))
-            }
-        }
         // reflections of the lights, shimmering streaks
         val rr = Random(3)
         for (l in lights) {
@@ -355,7 +343,7 @@ object Scene {
                 val y = r + dr; val x = c + dc
                 if (y in 0 until rows && x in 0 until cols && kind[y * cols + x] == LAND) {
                     val i = y * cols + x
-                    col[i] = Px.mix(col[i], WARM, .2 * glow * max(0.0, 1 - hypot(dr.toDouble(), dc.toDouble()) / 4))
+                    col[i] = Px.mix(col[i], WARM, .28 * glow * max(0.0, 1 - hypot(dr.toDouble(), dc.toDouble()) / 4))
                 }
             }
         }
@@ -429,6 +417,6 @@ object Scene {
         val amount = if (wx == null) 0.0 else max(wx.precip, wx.snow * 0.7).coerceAtLeast(if (precip > 0) 0.3 else 0.0)
         val windX = if (wx == null) 0.0 else -sin(Math.toRadians(wx.windDir)) * wx.wind
         return SceneResult(cols, rows, vc, vsz, SceneDyn(night, dayness, treeLights, antenna.filter { it[0] in 0 until rows }, cars, track, precip, amount, windX,
-            wx != null && wx.code >= 95, Px.mix(iceFar, iceNear, .5), shore, cover))
+            wx != null && wx.code >= 95, Px.mix(iceFar, iceNear, .5), shore, cover, darkWindows))
     }
 }

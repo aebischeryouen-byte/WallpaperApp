@@ -3,7 +3,8 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: System.getenv("BUILD_NUMBER") ?: "1").toInt()
+// GitHub builds count from 100, so they always install over the first test builds.
+val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toInt()?.plus(100) ?: (System.getenv("BUILD_NUMBER") ?: "1").toInt()
 
 android {
     namespace = "ch.youen.stmoritz"

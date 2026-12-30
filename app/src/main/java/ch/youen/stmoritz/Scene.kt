@@ -260,10 +260,10 @@ object Scene {
         // Christmas tree, 15 November to end of February
         val treeLights = ArrayList<IntArray>()
         if (tree) {
-            val tcx = X(43); val tb = shore - 1; val th = L(16); val tr = Random(77)
+            val tcx = X(43); val tb = shore - 1; val th = L(12); val tr = Random(77)
             val palette = intArrayOf(WARM, IVORY, RED, WARM)
             for (i in 0 until th) {
-                val half = 1 + i * 6 / th + (if (i % 5 == 4) 1 else 0)
+                val half = 1 + i * 4 / th + (if (i % 4 == 3) 1 else 0)
                 for (dc in -half..half) {
                     val lit = tr.nextDouble() < .3 && night
                     val v = if (lit) palette[Math.floorMod(dc + i, 4)] else if ((dc + i) % 3 != 0) Px.hx("#0F3A22") else Px.hx("#14482B")

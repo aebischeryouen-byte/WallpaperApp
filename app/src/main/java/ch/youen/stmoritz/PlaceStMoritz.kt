@@ -27,12 +27,12 @@ fun Grid.stMoritz() {
         for (c in 0 until cols) for (r in back[c] until shore) {
             val clearing = snowAmt > 0 && (m(r, c) > .78 || (yd(r) in 60.0..64.0 && xd(c) in 46.0..54.0) || (yd(r) in 58.0..61.0 && xd(c) in 64.0..69.0))
             val larch = inp.month == 10 && m(r + 9, c + 3) > .55
-            put(r, c, Px.mix(if (clearing) Px.mul(SNOW, .8) else if (larch) Px.mul(LARCH, .85) else fir(r, c, if ((r + c) % 3 != 0) .95 else .75), hazeCol, .25))
+            put(r, c, Px.mix(if (clearing) Px.mul(SNOW, .8) else if (larch) Px.mul(LARCH, .85) else fir(r, c, if ((r + c) % 3 != 0) .95 else .75, .62 * Scene.smooth(0.0, 5.0, (r - back[c]).toDouble())), hazeCol, .25))
         }
         val far = IntArray(cols) { c -> val x = xd(c); Y(66 - 4 * bump(x, 62.0, 9.0) - 2.5 * bump(x, 44.0, 7.0) + .6 * sin(x / 2.2)) }
         for (c in 0 until cols) for (r in far[c] until shore) {
             val clearing = snowAmt > 0 && m(r, c) > .8
-            put(r, c, if (clearing) Px.mul(SNOW, .85) else if (!laden && snowAmt == 0.0 && yd(r) > 72) Px.mul(Px.hx("#4C7A42"), .85 + .2 * m(r * 2, c)) else fir(r, c, if ((r + c) % 4 != 0) 1.0 else .8))
+            put(r, c, if (clearing) Px.mul(SNOW, .85) else if (!laden && snowAmt == 0.0 && yd(r) > 72) Px.mul(Px.hx("#4C7A42"), .85 + .2 * m(r * 2, c)) else fir(r, c, if ((r + c) % 4 != 0) 1.0 else .8, .66 * (1 - Scene.smooth(70.0, 76.0, yd(r)))))
             if (r == far[c] && (laden || c % 2 == 0) && snowAmt > 0) put(r, c, Px.mul(SNOW, if (laden) .98 else .75))
         }
         // low cloud on the hills when it is overcast
@@ -41,14 +41,18 @@ fun Grid.stMoritz() {
         fun pisteHalf(y: Double): Double = if (y > 61) 1.4 + (y - 61) * .8 else 1.4
         fun onPiste(x: Double, y: Double): Boolean = y in 45.0..63.0 && abs(x - pisteX(y)) < pisteHalf(y)
         val hill = IntArray(cols) { c -> val x = xd(c); Y(40 + max(0.0, x - 4) * .55 + 1.2 * sin(x / 2.3)) - (if (c % 3 == 1) 1 else 0) }
+        // the wood starts below an open white top, stands thick beside the run and thins out toward the village
+        fun dens(r: Int, c: Int): Double {
+            val y = yd(r); val near = y in 46.0..63.0 && abs(xd(c) - pisteX(y)) < 6
+            return max(if (near) .92 else 0.0, .74 * Scene.smooth(3.0, 9.0, (r - hill[c]).toDouble())) * (1 - Scene.smooth(62.0, 68.0, y))
+        }
         for (c in 0 until cols) {
             for (r in hill[c] until shore) {
                 val slope = onPiste(xd(c), yd(r))
                 val larch = inp.month == 10 && m(r + 9, c + 3) > .55
-                val v = if ((slope || m(r, c) > .77) && snowy(r, c)) Px.mul(SNOW, if (slope) 1.06 else .86)
-                    else if (slope) Px.hx("#5C8A4C") else if (larch) LARCH else if (!laden && yd(r) > 64 + 3 * m(r, c)) Px.mul(Px.hx("#4C7A42"), .85 + .25 * m(r * 2, c)) else fir(r, c, if ((r + c) % 3 != 0) 1.0 else .78)
-                val rim = !slope && laden && (onPiste(xd(c - 1), yd(r)) || onPiste(xd(c + 1), yd(r)) || (r % 2 == 0 && (onPiste(xd(c - 2), yd(r)) || onPiste(xd(c + 2), yd(r)))))
-                put(r, c, if (rim) Px.hx("#46525A") else v)
+                val v = if ((slope || (m(r, c) > .77 && !laden)) && snowy(r, c)) Px.mul(SNOW, if (slope) 1.06 else .86)
+                    else if (slope) Px.hx("#5C8A4C") else if (larch) LARCH else if (!laden && yd(r) > 64 + 3 * m(r, c)) Px.mul(Px.hx("#4C7A42"), .85 + .25 * m(r * 2, c)) else fir(r, c, if ((r + c) % 3 != 0) 1.0 else .78, dens(r, c))
+                put(r, c, v)
                 if (slope) onRun[r * cols + c] = true
             }
             put(hill[c], c, if ((laden || c % 2 == 0) && snowAmt > 0) Px.mul(SNOW, if (laden) 1.05 else .8) else fir(hill[c], c, .9))

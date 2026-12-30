@@ -9,7 +9,7 @@ import kotlin.math.*
  */
 private val NY_FACADES = listOf("#E3B23C", "#D2692E", "#A83A2C", "#5B8DB8", "#E8E2D6", "#8DB59A", "#D88A8A", "#D9C49A", "#2F5A8A", "#9FB8C8", "#C8502E", "#E6CF7A")
 private val COPPER = Px.hx("#5E9A84"); private val COPPER_D = Px.hx("#3F7A66")
-private val TILE = Px.hx("#7A3A2A"); private val TILE_D = Px.hx("#5E2C22"); private val BLACKROOF = Px.hx("#2E2E34")
+private val TILE = Px.hx("#C0603A"); private val TILE_D = Px.hx("#9A4A2E"); private val BLACKROOF = Px.hx("#2E2E34")
 private val FRAME = Px.hx("#F2EEE4"); private val GLASS = Px.hx("#22303C")
 private val MAST = Px.hx("#93795A"); private val ROPE = Px.hx("#3A342C")
 
@@ -59,7 +59,7 @@ fun Grid.nyhavn() {
         val w = intArrayOf(7, 7, 9, 5, 7, 9, 7, 5)[k % 8]
         val floors = 4 + rnd.nextInt(3)
         val wall = Px.hx(NY_FACADES[order[k % order.size]])
-        val kindRoof = intArrayOf(0, 1, 0, 2, 1, 0, 2, 1)[(k * 5 + 3) % 8]          // 0 front gable, 1 roof with dormers, 2 flat with cornice
+        val kindRoof = intArrayOf(1, 0, 1, 1, 2, 1, 0, 1)[(k * 5 + 3) % 8]          // 0 front gable, 1 roof with dormers, 2 flat with cornice
         nyHouse(x, quayTop, w, floors, wall, kindRoof, pid, xmas)
         pid += 40; x += w; k++
     }
@@ -67,11 +67,11 @@ fun Grid.nyhavn() {
     // the quay: cobbles, an edge of light stone, bollards; cafe umbrellas in summer
     for (r in quayTop until shore) for (c in 0 until cols) {
         val cob = Px.mix(Px.hx("#5E5A54"), Px.hx("#7A746A"), m(r * 3, c * 2))
-        put(r, c, if (r == shore - 1) Px.hx("#8A8478") else if (snowAmt > 0 && m(r, c) > .5) Px.mul(SNOW, .9) else if ((r + c) % 2 == 0) Px.mul(cob, .9) else cob)
+        put(r, c, if (r == shore - 1) (if (c % 4 == 0) Px.hx("#4A4038") else Px.hx("#7A6C5A")) else if (r == shore - 2) Px.hx("#A09684") else if (snowAmt > 0 && m(r, c) > .5) Px.mul(SNOW, .9) else if ((r + c) % 2 == 0) Px.mul(cob, .9) else cob)
     }
     for (c in 4 until cols step 11) { put(shore - 2, c, Px.hx("#2A2A2E")); put(shore - 3, c, Px.hx("#3A3A3E")) }
     if (events.contains("cafe")) {
-        val canopy = listOf("#EDE8D5", "#B8322A", "#EDE8D5", "#2F5A8A")
+        val canopy = listOf("#EDE8D5", "#F4F1E6", "#EDE8D5", "#E8DCC0")
         for ((i, c0) in intArrayOf(8, 30, 52, 74).withIndex()) {
             val v = Px.hx(canopy[i])
             for (c in c0 - 3..c0 + 3) put(quayTop - 1, c, if (abs(c - c0) == 3) Px.mul(v, .8) else v)
@@ -136,7 +136,7 @@ private fun Grid.nyHouse(x0: Int, base: Int, w: Int, floors: Int, wall: Int, roo
             if (shopLit && r == base - 2) lights += doubleArrayOf(r.toDouble(), c.toDouble(), .8)
         }
     }
-    if (events.contains("cafe")) for (c in x0..x0 + w - 1) put(base - 3, c, if ((c + pid) % 2 == 0) Px.hx("#B8322A") else Px.hx("#EDE8D5"))
+    if (events.contains("cafe")) for (c in x0..x0 + w - 1) put(base - 3, c, if ((c + pid) % 7 == 0) Px.hx("#B8322A") else Px.mul(Px.hx("#EDE8D5"), if (c % 2 == 0) 1.0 else .86))
     // garlands of lights along the first floor in December
     if (xmas && night) for (c in x0 until x0 + w) if ((c + pid) % 2 == 0) {
         val r = base - groundH - 1 + (if (c % 4 == 0) 1 else 0)
@@ -158,13 +158,13 @@ private fun Grid.nyHouse(x0: Int, base: Int, w: Int, floors: Int, wall: Int, roo
             for (c in x0 until x0 + w) put(top, c, Px.mix(wall, FRAME, .4))           // a white cornice under the gable
         }
         1 -> {                                     // a steep tiled roof seen from the side, with dormers and a chimney
-            val rh = 4; val tile = if (pid % 3 == 0) BLACKROOF else TILE; val tileD = if (pid % 3 == 0) Px.mul(BLACKROOF, .8) else TILE_D
+            val rh = 5; val dark = (pid / 40) % 5 == 2; val tile = if (dark) BLACKROOF else TILE; val tileD = if (dark) Px.mul(BLACKROOF, .8) else TILE_D
             for (i in 0 until rh) {
-                val inset = rh - 1 - i
+                val inset = if (i == 0) 2 else 0
                 val r = top - rh + i
-                for (c in x0 + inset / 2 until x0 + w - inset / 2) put(r, c, if (snowOn && i < 2) Px.mul(SNOW, .9 - .05 * i) else if ((c + i) % 3 == 0) tileD else tile)
+                for (c in x0 + inset / 2 until x0 + w - inset / 2) put(r, c, if (snowOn && i < 3) Px.mul(SNOW, 1.0 - .05 * i) else if (i == rh - 1 || (c + i * 2) % 4 == 0) tileD else tile)
             }
-            for (c in x0 + 2 until x0 + w - 2 step 3) { put(top - 2, c, FRAME); put(top - 3, c, if (snowOn) SNOW else tileD) }
+            for (c in x0 + 2 until x0 + w - 2 step 3) { put(top - 2, c, if (windowLit(pid + 70 + c)) WARM else GLASS, if (windowLit(pid + 70 + c)) LIGHT else LAND); put(top - 3, c, if (snowOn) SNOW else FRAME) }
             val cc = x0 + w - 2; put(top - rh - 1, cc, Px.hx("#5A4A42")); put(top - rh - 2, cc, Px.hx("#5A4A42")); chimneys += intArrayOf(top - rh - 3, cc)
             for (c in x0 until x0 + w) put(top, c, Px.mix(wall, FRAME, .4))
         }

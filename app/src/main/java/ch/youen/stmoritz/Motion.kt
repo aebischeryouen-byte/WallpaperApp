@@ -110,7 +110,7 @@ class Motion {
             val day = d.sunCell != null; val slot = now / 260
             for (j in 0 until 30) for (q in 0..1) {
                 val r = Random((slot - q) * 7919 + j * 104_729L); r.nextInt()
-                val dr = 3 + r.nextInt(56); val hw = 2 + dr / 5; val col = (s[0] + (r.nextDouble() + r.nextDouble() - 1) * hw).roundToInt()
+                val dr = (if (d.place == Place.NYHAVN) 9 else 3) + r.nextInt(52); val hw = 2 + dr / 5; val col = (s[0] + (r.nextDouble() + r.nextDouble() - 1) * hw).roundToInt()
                 if (col in 0 until cols) g.dot(cx(col), cx(d.shoreRow + dr), rd * (if (q == 0) 1.05f else .7f), c(if (day) "#FFF2C8" else "#DCE4EC"), ((if (day) 210 else 130) * (1 - dr / 70.0) * (if (q == 0) 1.0 else .5)).toInt())
             }
         }
@@ -322,7 +322,9 @@ class Motion {
     }
 
     // ---------- Kopenhagen, Nyhavn ----------
-    private val tourArt = arrayOf("..gggggggggg..", ".pwpwpwpwpwpw.", "bbbbbbbbbbbbbb", ".bbbbbbbbbbbb.")
+    private val tourArt = arrayOf("..gggggggggggg..", ".pwpwpwpwpwpwpw.", "bbbbbbbbbbbbbbbb", ".kkkkkkkkkkkkkk.")
+    /** In summer the boat is open: rows of people with bright shirts under a brown rail. */
+    private val tourOpen = arrayOf("..h.hh.h.hh.h...", "S1h2h31h2h13h2..", "bbbbbbbbbbbbbbbb", "yyyyyyyyyyyyyyy.", ".kkkkkkkkkkkkk..")
     private val bikeArt = arrayOf(".h.", ".jj", "o.o")
     private val walkA = arrayOf("h", "j", "l"); private val walkB = arrayOf("h", "j", "L")
 
@@ -333,10 +335,11 @@ class Motion {
             val k = now % 70_000L
             if (k < 30_000) {
                 val right = (now / 70_000L) % 2 == 0L; val prog = k / 30_000.0
-                val x = ((if (right) prog else 1 - prog) * (cols + 16) - 15).roundToInt()
+                val x = ((if (right) prog else 1 - prog) * (cols + 18) - 17).roundToInt()
                 val y = d.laneBottom - 3
-                sprite(x, y, tourArt, mapOf('g' to c("#B8C8D0"), 'p' to c(if (d.night) "#FFE2A0" else "#3A4A5A"), 'w' to c("#E8E2D0"), 'b' to c("#1E3F7A")), flip = !right, lights = if (d.night) "p" else "")
-                wake(x + if (right) -1 else 14, y + 3, right, 6)
+                if (d.temp > 12 && d.precip == 0) sprite(x, y - 1, tourOpen, mapOf('h' to c("#D8B090"), '1' to c("#E0483A"), '2' to c("#EDE8D5"), '3' to c("#4A8FE0"), 'S' to c("#B8322A"), 'b' to c("#9A5A34"), 'y' to c("#E8B33A"), 'k' to c("#24242A")), flip = !right)
+                else sprite(x, y, tourArt, mapOf('g' to c("#B8C8D0"), 'p' to c(if (d.night) "#FFE2A0" else "#3A4A5A"), 'w' to c("#E8E2D0"), 'b' to c("#9A5A34"), 'k' to c("#24242A")), flip = !right, lights = if (d.night) "p" else "")
+                wake(x + if (right) -1 else 16, y + 3, right, 6)
             }
         }
         // cyclists and people along the quay
@@ -375,7 +378,7 @@ class Motion {
 
     // ---------- Italy, Cinque Terre ----------
     private val gozzoArt = arrayOf("...k..", "...p..", ".ww...", "hhhhhhh", ".hhhhh.")
-    private val ferryArt = arrayOf(".....cc...", "..wwwwwww.", "bbbbbbbbbb")
+    private val ferryArt = arrayOf("....r.r....", "..rrrrrrr..", ".wgwgwgwgw.", "wwwwwwwwwww", ".bbbbbbbbb.")
     private val trainArt = arrayOf("wwww.wwww.wwww.wwwF", "ssssssssssssssssssH")
     private val vespaArt = arrayOf(".h.", "vvj", "o.o")
 
@@ -386,15 +389,15 @@ class Motion {
             val k = now % 150_000L
             if (k < 110_000) {
                 val right = (now / 150_000L) % 2 == 0L; val f = k / 110_000.0
-                sprite(((if (right) f else 1 - f) * (cols + 12) - 11).roundToInt(), d.laneTop - 2, ferryArt,
-                    mapOf('c' to c("#C0302A"), 'w' to c("#EDE8D5"), 'b' to c("#1E3F7A")), flip = !right, lights = if (d.night) "w" else "")
+                sprite(((if (right) f else 1 - f) * (cols + 12) - 11).roundToInt(), d.laneTop + 6, ferryArt,
+                    mapOf('r' to c("#C8443A"), 'g' to c(if (d.night) "#FFE2A0" else "#3A4A5A"), 'w' to c("#F0EDE4"), 'b' to c("#2B4A7A")), flip = !right, lights = if (d.night) "g" else "")
             }
         }
         // small wooden fishing boats putter across the bay
         if (e.contains("gozzi") && live) for (i in 0 until 3) {
             val speed = 50_000L + i * 17_000L; val f = ((now + i * 21_000L) % speed).toDouble() / speed
             val right = i % 2 == 0
-            val x = ((if (right) f else 1 - f) * (cols + 10) - 8).roundToInt(); val y = d.laneTop + 10 + i * 10
+            val x = ((if (right) f else 1 - f) * (cols + 10) - 8).roundToInt(); val y = d.laneTop + 22 + i * 10
             sprite(x, y - 4, gozzoArt, mapOf('k' to c("#C8A080"), 'p' to c("#F0A030"), 'w' to c("#F4F1E6"), 'h' to c(listOf("#2B6FC8", "#C8342A", "#2F8A56")[i])), flip = !right)
             wake(x + if (right) -1 else 7, y, right, 4)
         }

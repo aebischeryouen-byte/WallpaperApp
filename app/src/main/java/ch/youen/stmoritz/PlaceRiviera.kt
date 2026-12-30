@@ -10,7 +10,7 @@ import kotlin.math.*
  */
 private val IT_FACADES = listOf("#E8B85A", "#D98A5A", "#E6C8A0", "#C96A5A", "#E8D8B0", "#D8A0A0", "#9FB8A0", "#E0A070", "#F0D890", "#D07050", "#E8C0A8")
 private val SHUTTER = Px.hx("#3F6A4A"); private val IT_ROOF = Px.hx("#5E5A5C")
-private val CLIFF = Px.hx("#6A5E50"); private val CLIFF_D = Px.hx("#4A4238")
+private val CLIFF = Px.hx("#8E8068"); private val CLIFF_D = Px.hx("#5A5044")
 private val TERRACE = Px.hx("#4E6E3A"); private val WALLSTONE = Px.hx("#7A7060"); private val VINE = Px.hx("#3A5A2A")
 private val CYPRESS = Px.hx("#1E3A26"); private val OLIVE = Px.hx("#6A7A4A")
 
@@ -46,8 +46,10 @@ fun Grid.riviera() {
         for (i in 0 until 9) { val half = if (i in 3..7) 1 else 0; for (c in cc - half..cc + half) put(base - 9 + i, c, if (c > cc) Px.mul(CYPRESS, .75) else CYPRESS) }
     }
     // rock in three calm tones with cracks that run down
-    fun rock(r: Int, c: Int): Int { val v = m(r, c * 2) + .25 * m(r / 3, c + 40)
-        return if (v > .82) CLIFF_D else if (v > .62) Px.mul(CLIFF, .82) else if (v < .42) Px.mul(CLIFF, 1.15) else CLIFF }
+    fun rock(r: Int, c: Int): Int {
+        val crack = m((r + (3 * sin(c / 4.0)).roundToInt()) / 5, c * 3)                 // long cracks from top to bottom
+        val v = .55 * crack + .45 * m(r, c)
+        return if (v > .62) CLIFF_D else if (v > .54) Px.mul(CLIFF, .78) else if (v < .42) Px.mul(CLIFF, 1.14) else CLIFF }
 
     // the left cliff above the railway, steep rock with green on top
     for (c in 0 until 40) {
@@ -145,6 +147,11 @@ fun Grid.rivieraWater() {
         val depth = (1 + 5 * m(shore, c * 2)).roundToInt()
         for (r in shore until shore + depth) put(r, c, if (m(r * 2, c * 2) > .55) CLIFF_D else Px.mul(CLIFF, .7))
         if (n(shore + depth, c) < .55) put(shore + depth, c, Px.mix(waterFarDay, IVORY, .35 + .4 * n(shore, c)), WATER)
+    }
+    for ((rc, rr, rw) in listOf(Triple(29, 7, 4), Triple(52, 6, 5), Triple(56, 9, 3), Triple(92, 8, 4))) for (i in 0..2) {
+        val half = rw / 2 + i
+        for (c in rc - half..rc + half) put(shore + rr + i, c, if (i == 0) Px.mul(CLIFF, 1.05) else if (c > rc) CLIFF_D else Px.mul(CLIFF, .8))
+        if (i == 2) for (c in rc - half - 1..rc + half + 1) if (n(rr, c) < .7) put(shore + rr + 3, c, Px.mix(waterFarDay, IVORY, .55), WATER)
     }
     // gentle swell: lighter crests in broken lines
     for (r in shore + 6 until rows step 3) for (c in 0 until cols) {

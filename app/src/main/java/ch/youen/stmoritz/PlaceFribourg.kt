@@ -7,8 +7,8 @@ import kotlin.math.*
  * Fribourg: from the lower town across the Saane up to the old town on its sandstone cliff,
  * the cathedral with its blunt gothic tower, the high arched bridge, the funicular, the covered wooden bridge.
  */
-private val STONE = Px.hx("#B4A482"); private val STONE_D = Px.hx("#8C7E62"); private val FR_TILE = Px.hx("#7E4A38"); private val FR_TILE_D = Px.hx("#60382C")
-private val FR_WALLS = listOf("#D8CBB0", "#C9B48E", "#E0D8C6", "#B8A88C", "#CDBE9E", "#C8A890", "#D4C8BC")
+private val STONE = Px.hx("#B4A482"); private val STONE_D = Px.hx("#8C7E62"); private val FR_TILE = Px.hx("#A05A40"); private val FR_TILE_D = Px.hx("#7A4432")
+private val FR_WALLS = listOf("#E4DCCA", "#CDBB98", "#EDE8DC", "#C8B89A", "#DED2B8", "#D4B8A0", "#E2DAD0")
 
 fun Grid.fribourg() {
     road = 88                                          // deck of the high bridge
@@ -69,7 +69,7 @@ fun Grid.fribourg() {
 
     // the cathedral of St. Nicholas: a long nave with a steep roof and a tall square tower with a crown of pinnacles
     run {
-        val st = Px.hx("#C6B894"); val lit = night && h < 23.9 && h > 5
+        val st = Px.hx("#A39C8A"); val lit = night && h < 23.9 && h > 5
         fun s(v: Int) = if (lit) Px.mix(v, Px.hx("#FFCB7A"), .28) else v
         val nx = 63; val nb = 92
         for (r in 79 until nb) for (c in nx until nx + 21) put(r, c, s(Px.mul(st, if (c % 5 == 3) .7 else .88)))
@@ -92,6 +92,14 @@ fun Grid.fribourg() {
         antenna = emptyList()
     }
 
+    // the town hall beside it: a steep roof and a clock turret with a copper spire
+    run {
+        val tc = 47
+        for (r in 72 until 80) for (c in tc - 1..tc + 1) put(r, c, Px.mul(Px.hx("#E4DCCA"), if (c == tc + 1) .7 else .9))
+        put(75, tc, IVORY); for (r in 63 until 72) { val w = if (r > 69) 2 else if (r > 66) 1 else 0; for (c in tc - w..tc + w) put(r, c, if (c > tc) Px.hx("#3F7A66") else Px.hx("#5E9A84")) }
+        put(62, tc, BRASS)
+    }
+
     // the funicular from the lower town up the cliff: a steep track with sleepers
     val f0 = doubleArrayOf(88.0, 92.0); val f1 = doubleArrayOf(74.0, 117.0)
     run {
@@ -103,6 +111,9 @@ fun Grid.fribourg() {
 
     // the lower town at the river, and the covered wooden bridge on the right
     run { var x = 2; while (x < 72) { val w = 5 + rnd.nextInt(3); if (x !in 0..1) house(x, shore - 1, w, 7 + rnd.nextInt(5)); x += w + if (rnd.nextDouble() < .2) 2 else 0 } }
+    for ((i, cc) in intArrayOf(3, 24, 45, 60, 73).withIndex()) for (dy in 0 until 7) { val hw = intArrayOf(1, 2, 3, 3, 3, 2, 0)[dy]
+        for (c in cc - hw..cc + hw) { val g = if (white) Px.hx("#5E5248") else if (inp.month in 9..11) (if (i % 2 == 0) Px.hx("#C8962E") else Px.hx("#8A8A3A")) else Px.hx("#3E7040")
+            if (white) { if (c == cc || (abs(c - cc) == hw && dy < 5)) put(shore - 8 + dy, c, if (dy == 0) Px.mul(SNOW, .95) else g) } else put(shore - 8 + dy, c, Px.mul(g, if (c > cc) .75 else if (dy < 2) 1.15 else .95)) } }
     for (c in 0 until 76) put(shore - 1, c, if (white) Px.mul(SNOW, .8) else Px.hx("#7A705E"))
     run {
         for (c in 74 until cols) {
@@ -121,9 +132,9 @@ fun Grid.fribourg() {
 /** The Saane: gravel at the near bank, a line of ripples below the pier of the wooden bridge. */
 fun Grid.fribourgWater() {
     for (r in shore until shore + 4) for (c in 90..93) put(r, c, if (c == 93) STONE_D else STONE)
-    for (k in 0 until 14) { val r = shore + 4 + k / 5; val c = 88 - k; val i = r * cols + c; if (kind[i] == WATER) col[i] = Px.mix(col[i], IVORY, .3 - k * .018) }
+    for (k in 0 until 14) { val r = shore + 4 + k / 5; val c = 88 - k; val i = r * cols + c; if (i in kind.indices && kind[i] == WATER) col[i] = Px.mix(col[i], IVORY, .3 - k * .018) }
     for (r in shore + 5 until rows step 3) for (c in 0 until cols) { val i = r * cols + c; if (kind[i] == WATER && m(r * 2 + 5, c / 2) > .62 && (c + r) % 2 == 0) col[i] = Px.mix(col[i], Px.hx("#A8C8B4"), .16 * dayness + .04) }
-    val bank = rows - 26
+    val bank = max(rows - 26, shore + 44)
     for (r in bank until rows) for (c in 0 until cols) {
         val e = bank + (6 + 4 * sin(c / 9.0) + 3 * m(3, c)).roundToInt() - (c / 14)
         if (r < e) continue

@@ -32,6 +32,10 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
     val p get() = w / Scene.VIEW.toFloat()
     /** The scene is a little wider than the screen; the home screen pages pan across it. */
     private val bw get() = ceil(Scene.COLS * p).toInt()
+    /** Wide or square screens show a window of the scene around the town, so the picture is never cut above the shore. */
+    private val rows get() = max(ceil(h / p).toInt(), MIN_ROWS)
+    private val bh get() = if (ceil(h / p).toInt() < MIN_ROWS) ceil(MIN_ROWS * p).toInt() else h
+    private val yShift get() = if (bh <= h) 0f else (Scene.SHORE_ROW * p - h * .66f).coerceIn(0f, (bh - h).toFloat())
     @Volatile var xOffset = 0.5f
 
     fun setSize(width: Int, height: Int) {
@@ -41,7 +45,7 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
     }
 
     /** A tap at screen position x, y: a ripple, a falling star, or after a double tap a firework. */
-    fun tap(x: Float, y: Float, now: Long) { if (w > 0) motion.tap(x + (bw - w) * xOffset, y, now, (Scene.SHORE_ROW + 1) * p) }
+    fun tap(x: Float, y: Float, now: Long) { if (w > 0) motion.tap(x + (bw - w) * xOffset, y + yShift, now, (Scene.SHORE_ROW + 1) * p) }
 
     fun reloadForecast() { forecast = WeatherRepo.load(ctx); forecastLoadedAt = System.currentTimeMillis(); builtKey = "" }
 
@@ -68,7 +72,7 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
 
     private fun buildBitmap(inp: SceneInput, into: Bitmap?): Pair<Bitmap, SceneDyn> {
         val res = Scene.build(inp)
-        val bmp = if (into != null && into.width == bw && into.height == h) into else Bitmap.createBitmap(bw, h, Bitmap.Config.ARGB_8888)
+        val bmp = if (into != null && into.width == bw && into.height == bh) into else Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp); c.drawColor(Color.BLACK)
         val pp = p; val rd = pp * 0.4f
         val pt = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -90,7 +94,7 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
         if (forecast == null || now - forecastLoadedAt > 5 * 60_000L) reloadForecast()
         val preview = SceneBus.previewActive(now)
         val t = if (preview) SceneBus.previewAt else now
-        val rows = ceil(h / p).toInt()
+        val rows = rows
         val wind = forecast?.at(t)?.wind ?: 5.0
         val shift = if (live) now / 1000.0 * (0.02 + wind * 0.004) else now / 60_000.0 * 0.6
         val key = "${t / 60_000}|${shift.toInt()}|${forecast?.fetchedAt}|${Prefs.simDate(ctx)}|${Prefs.place(ctx)}|$preview|$w|$h"
@@ -103,7 +107,9 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
             val inp = input(t, shift, rows); val target = back
             builtKey = key
             exec.execute {
-                val (b, d) = buildBitmap(inp, target)
+                val made = runCatching { buildBitmap(inp, target) }.getOrNull()
+                if (made == null) { main.post { building = false }; return@execute }     // keep the last picture
+                val (b, d) = made
                 main.post {
                     synchronized(this) {
                         if (live && jump) { fadeFrom = front?.copy(Bitmap.Config.ARGB_8888, false); fadeStart = System.currentTimeMillis() }
@@ -117,7 +123,7 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
         val f = front ?: return false
         canvas.drawColor(Color.BLACK)
         canvas.save()
-        canvas.translate(-(bw - w) * xOffset.coerceIn(0f, 1f), 0f)
+        canvas.translate(-(bw - w) * xOffset.coerceIn(0f, 1f), -yShift)
         canvas.drawBitmap(f, 0f, 0f, null)
         var fading = false
         fadeFrom?.let { old ->
@@ -141,7 +147,7 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
         override fun wash(color: Int, alpha: Int) { c!!.drawColor((color and 0xFFFFFF) or (alpha shl 24)) }
     }
 
-    private fun drawMoving(c: Canvas, d: SceneDyn, now: Long, live: Boolean) { pen.c = c; motion.draw(pen, d, now, live, p, bw, h) }
+    private fun drawMoving(c: Canvas, d: SceneDyn, now: Long, live: Boolean) { pen.c = c; motion.draw(pen, d, now, live, p, bw, bh) }
 
     private fun drawPreviewTag(c: Canvas, now: Long) {
         val pp = p
@@ -162,4 +168,6 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
     private fun timeLabel(t: Long): String { val c = Calendar.getInstance().apply { timeInMillis = t }; return "%d:%02d".format(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)) }
 
     fun release() { exec.shutdownNow() }
+
+    private companion object { const val MIN_ROWS = 176 }
 }

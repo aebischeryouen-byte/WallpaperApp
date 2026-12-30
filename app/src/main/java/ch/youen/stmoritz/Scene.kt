@@ -144,14 +144,25 @@ class Grid(val inp: SceneInput) {
     var waterFarNight = Px.hx("#0A1418"); var waterNearNight = Px.hx("#05090B")
     var mirrorRows = 14; var mirrorA = .22
 
-    /** A dot of forest: dark green, or under deep snow soft white with calm grey rows of trees, no green. */
-    fun fir(r: Int, c: Int, f: Double): Int = if (laden && snowAmt > 0) {
+    /**
+     * A dot of forest: green in summer; under snow as the webcam shows it, white ground with dark firs and
+     * bare brown larches standing in it, no green. density 0 open snow .. 1 dense wood.
+     */
+    fun wood(r: Int, c: Int, density: Double, f: Double): Int {
         val v = m(r + 17, c + 5)
-        val wood = ((.62 - v) * 2.6).coerceIn(0.0, 1.0)                   // 0 open snow, 1 dense wood
-        val tree = c % 2 == 0 && (r + c) % 4 == 0                         // staggered tree tops
-        val village = if (r > Y(66)) .1 else 0.0                          // a shade darker behind the houses
-        Px.mul(Px.mix(SNOW, Px.hx("#39454D"), .06 + village + wood * (if (tree) .72 else .3)), .78 + .2 * f)
-    } else { val v = m(r + 17, c + 5); Px.mul(if (v > .58) Px.hx("#35683F") else if (v < .4) Px.hx("#1C4630") else Px.hx("#28573A"), f) }
+        val d = (density + (v - .5) * 1.1).coerceIn(0.0, 1.0)
+        // little trees in staggered rows, each 3 dots high: a tip, a body, a wider foot
+        val band = r / 3; val ty = r % 3; val cx = c + (band % 2) * 2; val tx = Math.floorMod(cx, 4); val id = Math.floorDiv(cx, 4)
+        val stands = Random(band * 131L + id * 7907L + 5).let { it.nextInt(); it.nextDouble() }
+        val shape = if (ty == 0) tx == 1 else if (ty == 1) tx == 1 || (tx == 2 && stands > .5) else tx <= 2
+        val trunk = if (d > .74) ty != 0 || tx in 1..2 else d > .22 && shape && stands < (d - .16) * 1.7
+        if (!trunk) return Px.mul(Px.mix(SNOW, Px.hx("#8494A4"), .10 + .28 * d), .9 + .12 * f)
+        val kindOf = m(r + 60, c * 2 + 9)
+        val col = if (kindOf > .52) Px.hx("#6E5848") else if (kindOf > .4) Px.hx("#54463C") else Px.hx("#343C40")
+        return Px.mul(col, .8 + .3 * f * n(r, c))
+    }
+    fun fir(r: Int, c: Int, f: Double, density: Double = .55): Int = if (laden && snowAmt > 0) wood(r, c, density, f)
+    else { val v = m(r + 17, c + 5); Px.mul(if (v > .58) Px.hx("#35683F") else if (v < .4) Px.hx("#1C4630") else Px.hx("#28573A"), f) }
     fun snowy(r: Int, c: Int) = snowAmt >= 1.0 || n(r, c) < snowAmt * 0.9
     fun snowOr(r: Int, c: Int, winter: Int, summer: Int) = if (snowy(r, c)) winter else summer
 
@@ -227,7 +238,7 @@ object Scene {
                     // real snow depth wins; without it the meteorological winter (December to February) is white
                     val sd = inp.snowDepth
                     snowAmt = if (sd >= 0) (if (sd >= .05) 1.0 else if (sd >= .01) .5 else 0.0) else s
-                    laden = if (sd >= 0) sd >= .15 else inp.month == 12 || inp.month in 1..2
+                    laden = snowAmt >= 1.0
                     val ice = inp.iceCm
                     // ice of any thickness carries snow and looks white; only thick ice carries people
                     lakeState = when { ice > 0 -> 2; ice == 0.0 -> 0; snowAmt == 0.0 -> 0; else -> lake0 }
@@ -292,8 +303,8 @@ object Scene {
             if (inp.place == Place.ST_MORITZ && night && inp.month in 11..12 || inp.place == Place.ST_MORITZ && night && inp.month in 1..3) events += "yeti"
             events += "rare"                                // the UFO, dolphins and other rare guests decide by the clock
 
-            skyTop = Px.mix(Px.hx("#01040A"), Px.hx("#143426"), dayness)
-            skyLow = Px.mix(Px.hx("#0D1C26"), Px.hx("#4C7B68"), dayness)
+            skyTop = Px.mix(Px.hx("#01040A"), Px.hx("#12363C"), dayness)
+            skyLow = Px.mix(Px.hx("#0D1C26"), Px.hx("#4E8488"), dayness)
             skyLow = Px.mix(skyLow, Px.hx("#8A5A34"), dusk * 0.75)
             skyTop = Px.mix(skyTop, Px.hx("#0E1E2A"), dusk * 0.5)
             if (inp.place == Place.RIVIERA) { skyLow = Px.mix(skyLow, Px.hx("#5E8A86"), .35 * dayness); skyLow = Px.mix(skyLow, Px.hx("#B0663A"), dusk * .35) }
@@ -331,7 +342,10 @@ object Scene {
             for (c in 0 until cols) {
                 if (lakeState == 2) {
                     var v = Px.mul(Px.mix(iceFar, iceNear, t), .9 + .1 * m(r, c))
-                    if (thin && m(r + 40, (c * .6).toInt() + 7) > .7) v = Px.mix(v, Px.hx("#6E8290"), .3)       // thin ice: grey, glassy patches
+                    if (thin) {                                    // young ice: snow blown into long sweeps, grey ice between them
+                        val sweep = sin((c * .55 + (r - shore) * 1.7) / 9.0 + 2.2 * sin((r - shore) / 17.0)) + 1.1 * (m(r + 40, c / 3) - .5)
+                        if (sweep > .45) v = Px.mix(v, Px.hx("#7E909C"), .34 * smooth(.45, .9, sweep))
+                    }       // thin ice: grey, glassy patches
                     put(r, c, v, WATER)
                 } else {
                     var v = Px.mix(lakeFar, lakeNear, t)

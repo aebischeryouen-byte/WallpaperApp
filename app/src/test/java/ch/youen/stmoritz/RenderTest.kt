@@ -39,6 +39,9 @@ class RenderTest {
         draw("render", "4_nebel_daemmerung", at(2026, 12, 30, 16, 50), 16.8, fog, 12, 30)
         draw("render", "5_sommer_abend", at(2027, 7, 15, 21, 0), 21.0, summer, 7, 15)
         draw("render", "6_jetzt_duennes_eis", at(2026, 12, 30, 11, 0), 11.0, sunny, 12, 30, ice = 3.0, snowD = 0.48)
+        draw("render", "7_jetzt_echt_nacht", at(2026, 12, 30, 3, 10), 3.2, clear, 12, 30, ice = 0.5, snowD = 0.48)
+        draw("render", "8_maerz_abendrot", at(2027, 3, 20, 18, 40), 18.7, sunny, 3, 20)
+        draw("render", "9_oktober", at(2027, 10, 12, 15, 0), 15.0, summer, 10, 12, snowD = 0.0)
     }
 
     @Test fun places() {

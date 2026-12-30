@@ -92,7 +92,7 @@ class SceneRenderer(private val ctx: Context, private val meter: SceneBus.Meter,
             Astro.sun(t, lat, lon), Astro.moon(t, lat, lon), wx, month, day, cloudShift, rows, t / 3_600_000L,
             if (sim > 0) -1.0 else WeatherRepo.iceCm(ctx, at), cal.get(Calendar.DAY_OF_WEEK), sim > 0, p.getInt("storm_g", 0),
             at, cal.get(Calendar.YEAR), if (sim > 0) -1.0 else WeatherRepo.snowDepth(ctx, at, wx), lat, launchAt(at, t),
-            Days.on(Days.list(ctx), cal.get(Calendar.YEAR), month, day), Days.off(ctx))
+            Days.on(Days.list(ctx), cal.get(Calendar.YEAR), month, day) + Days.today(ctx), Days.off(ctx))
     }
 
     private fun launchAt(place: Int, t: Long) = if (place == Place.STARTPLATZ) WeatherRepo.launch(ctx, t)?.first ?: 0L else 0L

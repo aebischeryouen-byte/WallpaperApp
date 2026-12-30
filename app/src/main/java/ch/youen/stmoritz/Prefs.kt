@@ -26,7 +26,7 @@ object Prefs {
         if (p.contains("wx_json")) {                 // the app was in use before
             e.putBoolean("intro", true)
             p.getInt("place", -1).let { if (it >= 0) Opened.add(ctx, it) }
-            if (Days.list(ctx).isEmpty()) Days.save(ctx, listOf(Day(1, "Geburtstag", 1, 24, 0, "birthday")))   // was built in until now
+            if (Days.list(ctx).isEmpty()) Days.save(ctx, listOf(Day(1, "Geburtstag", 1, 24, 0, setOf("birthday"))))   // was built in until now
         }
         e.apply()
     }

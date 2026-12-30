@@ -59,12 +59,13 @@ class ScreensTest {
     private fun tour() {
         prefs.edit().remove("intro").putInt("since", 2).commit()
         val first = main(); assertEquals(IntroActivity::class.java.name, shadowOf(first).nextStartedActivity.component!!.className); shoot(open<IntroActivity>(), "1_intro")
-        prefs.edit().putBoolean("intro", true).commit(); Days.save(app, listOf(Day(1, "Geburtstag Lea", 3, 14, 0, "birthday"), Day(2, "Jahrestag", 6, 9, 0, "hearts"), Day(3, "Gartenfest", 8, 21, 2027, "fireworks")))
+        prefs.edit().putBoolean("intro", true).commit(); Days.save(app, listOf(Day(1, "Geburtstag Lea", 3, 14, 0, setOf("birthday")), Day(2, "Jahrestag", 6, 9, 0, setOf("hearts")), Day(3, "Gartenfest", 8, 21, 2027, setOf("fireworks"))))
         val m = shoot(main(), "2_start"); press(m, "Orte"); Thread.sleep(4000); shoot(m, "3_orte"); press(m, "Hallstatt")
         val i = shadowOf(m).nextStartedActivity; assertEquals(PreviewActivity::class.java.name, i.component!!.className); assertEquals(24, i.getIntExtra("place", -1))
         val p = shoot(open<PreviewActivity>(i), "4_vorschau"); press(p, "Nacht"); shoot(p, "4_vorschau_nacht"); press(p, "Winter"); shoot(p, "4_vorschau_winter"); press(p, "Gratis öffnen"); assertTrue(p.isFinishing); assertEquals(24, Prefs.place(app)); assertTrue(Opened.has(app, 24))
         prefs.edit().putBoolean("show_support", true).commit(); shoot(open<PreviewActivity>(Intent().putExtra("place", 33)), "4_vorschau_betraege"); shoot(open<ThanksActivity>(Intent().putExtra("place", 24)), "5_danke"); prefs.edit().putBoolean("show_support", false).commit()
-        press(m, "Tage"); shoot(m, "6_tage"); val d = shoot(open<DayActivity>(Intent().putExtra("id", 3L)), "7_tag"); press(d, "Herzen"); shoot(d, "7_tag_herzen"); press(d, "Speichern"); assertEquals("hearts", Days.list(app).first { it.id == 3L }.anim); assertEquals(2027, Days.list(app).first { it.id == 3L }.year)
+        press(m, "Tage"); shoot(m, "6_tage"); val d = shoot(open<DayActivity>(Intent().putExtra("id", 3L)), "7_tag"); press(d, "Herzen"); shoot(d, "7_tag_herzen"); press(d, "Speichern"); assertEquals(setOf("fireworks", "hearts"), Days.list(app).first { it.id == 3L }.effects); assertEquals(2027, Days.list(app).first { it.id == 3L }.year)
+        val h = shoot(open<DayActivity>(Intent().putExtra("today", true)), "7_heute"); press(h, "Laternen"); press(h, "Konfetti"); shoot(h, "7_heute_an"); press(h, "Heute zeigen"); assertEquals(setOf("lanterns", "confetti"), Days.today(app)); press(m, "Tage"); shoot(m, "6_tage_heute")
         shoot(open<SettingsActivity>(), "8_einstellungen"); shoot(open<LocationActivity>(), "9_ort"); shoot(open<DevActivity>(), "9_entwickler")
         val w = shoot(open<WidgetActivity>(), "w1"); press(w, "4"); press(w, "1 Stunde"); press(w, "Regen"); press(w, "Messing"); press(w, "Halb"); press(w, "Gross"); shoot(w, "w2"); press(w, "Durchsichtig"); press(w, "Halb"); press(w, "Zum Startbildschirm hinzufügen"); assertEquals("4,1,1,1,1,1,1", prefs.getString("widget_0", null))
     }
@@ -75,7 +76,7 @@ class ScreensTest {
 
     @Test fun update() {
         prefs.edit().putInt("place", 30).commit(); val m = main(); assertNotNull(m); assertEquals(null, shadowOf(m).nextStartedActivity)          // no introduction for those who have the app
-        assertEquals(1, Days.list(app).size); assertEquals("birthday", Days.list(app)[0].anim); assertTrue(Opened.has(app, 30)); Days.save(app, emptyList()); main(); assertEquals(0, Days.list(app).size)
+        assertEquals(1, Days.list(app).size); assertEquals(setOf("birthday"), Days.list(app)[0].effects); assertTrue(Opened.has(app, 30)); Days.save(app, emptyList()); main(); assertEquals(0, Days.list(app).size)
     }
     /** Every kind of widget, as the launcher shows it in cells of three heights. */
     @Test fun widgets() {

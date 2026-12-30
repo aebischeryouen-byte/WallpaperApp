@@ -32,7 +32,7 @@ class PlacesPage(private val a: Activity, private val onPick: (Int) -> Unit) {
     init {
         val bar = u.row(6); groups.forEachIndexed { i, n -> bar.addView(u.text(n, 14, Ui.IVORY, true).apply { gravity = Gravity.CENTER; minHeight = u.px(44); setPadding(u.px(13), 0, u.px(13), 0); u.role(this, "android.widget.Button"); setOnClickListener { group = i; lay(); scroll.scrollTo(0, 0) }; chips += this }) }
         val head = u.column(14, u.row(12).apply { addView(u.title("Orte"), u.share()); addView(u.text("${Place.names.size} Bilder, alle gratis", 14, Ui.SOFT)) }, HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(bar) }).apply { setPadding(u.px(20), u.px(16), u.px(20), u.px(12)) }
-        auto.apply { setPadding(u.px(14), u.px(12), u.px(14), u.px(12)); minimumHeight = u.px(64); addView(u.icon(R.drawable.ic_place, Ui.BRASS)); addView(u.column(2, u.text("Automatisch", 16, bold = true), u.text("Der Ort, der dir am nächsten liegt", 14, Ui.SOFT)), u.share()); setOnClickListener { onPick(-1) }; u.role(this, "android.widget.Button") }
+        auto.apply { setPadding(u.px(14), u.px(12), u.px(14), u.px(12)); minimumHeight = u.px(64); addView(u.icon(R.drawable.ic_place, Ui.BRASS)); addView(u.column(2, u.text("Automatisch", 16, bold = true), u.text("In der Schweiz St. Moritz, sonst der nächste Ort", 14, Ui.SOFT)), u.share()); setOnClickListener { onPick(-1) }; u.role(this, "android.widget.Button") }
         for (p in Place.names.indices) {
             val image = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
             val tick = FrameLayout(a).apply { background = u.shape(Ui.GROUND, 8); addView(u.icon(R.drawable.ic_check, Ui.SAGE), FrameLayout.LayoutParams(u.px(14), u.px(14), Gravity.CENTER)) }

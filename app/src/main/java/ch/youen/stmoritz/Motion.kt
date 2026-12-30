@@ -739,12 +739,14 @@ class Motion {
     }
 
     // ---------- fireworks ----------
+    private val FIRE_RINGS = floatArrayOf(1f, .72f, .4f); private val FIRE_LIGHT = intArrayOf(255, 190, 130)
     private fun fireworks(d: SceneDyn, now: Long, bw: Int, spawn: Boolean) {
         val cols = d.cols
-        if (spawn && now / 400 != lastSpawn && bursts.size < 7 && Random(now / 400 * 31 + 11).nextDouble() < .55) {
+        // Noise.hash and not Random: the first number of Random hardly changes from one seed to the next, which left the sky empty for a minute at a time
+        val big = d.events.contains("finale"); val beat = (now / 400 % 1_000_000).toInt()
+        if (spawn && now / 400 != lastSpawn && bursts.size < (if (big) 9 else 6) && Noise.hash(beat, 1, 701) < (if (big) .95 else .5)) {
             lastSpawn = now / 400
-            val r = Random(now / 400 * 7 + 1)
-            bursts += floatArrayOf((6 + r.nextInt(cols - 12)).toFloat(), ((14 + r.nextInt(34)) * u).toFloat(), (now % 1_000_000L).toFloat(), r.nextInt(5).toFloat(), r.nextFloat() * 6.28f)
+            bursts += floatArrayOf((6 + Noise.hash(beat, 2, 702) * (cols - 12)).toFloat(), ((12 + Noise.hash(beat, 3, 703) * 38) * u).toFloat(), (now % 1_000_000L).toFloat(), (Noise.hash(beat, 4, 704) * 5).toInt().coerceIn(0, 4).toFloat(), (Noise.hash(beat, 5, 705) * 6.28).toFloat())
         }
         val hues = intArrayOf(c("#FFD27A"), c("#E0483A"), c("#5CE1FF"), c("#7FCB94"), c("#F4F1E6"))
         val it = bursts.iterator(); val tNow = (now % 1_000_000L).toFloat()
@@ -759,11 +761,10 @@ class Motion {
                 val k = age - .8f; val r = (2 + k * 6) * u.toFloat(); val fade = (1 - k / 2.2f).coerceIn(0f, 1f)
                 val hue = hues[b[3].toInt()]
                 if (k < .25f) for (dr in -1..1) for (dc in -1..1) cell(bc + dc, br + dr, IVORY, (200 * (1 - k / .25f)).toInt(), light = true)
-                for (j in 0 until 16) {
-                    val a = j * PI / 8 + b[4]
-                    val sc = (bc + cos(a) * r).roundToInt(); val sr = (br + sin(a) * r + k * k * 2).roundToInt()
-                    cell(sc, sr, hue, (255 * fade).toInt(), light = true)
-                    cell((bc + cos(a) * r * .6).roundToInt(), (br + sin(a) * r * .6 + k * k * 1.5).roundToInt(), hue, (130 * fade).toInt())
+                for (j in 0 until 20) {
+                    val a = j * PI / 10 + b[4]; val glint = if (k > 1f && (now / 90 + j * 7) % 5 == 0L) .35f else 1f          // the sparks flicker as they fade
+                    for ((ring, share) in FIRE_RINGS.withIndex()) { val turn = a + ring * PI / 20; val x = (bc + cos(turn) * r * share).roundToInt(); val y = (br + sin(turn) * r * share + k * k * (2 - ring * .4)).roundToInt()
+                        cell(x, y, if (ring == 2) Px.mix(hue, IVORY, .5) else hue, (FIRE_LIGHT[ring] * sqrt(fade) * glint).toInt(), light = true) }
                 }
                 if (d.lakeState < 2) g.dot(cx(bc), cx(d.shoreRow + (d.shoreRow - br) / 6 + 4), rd * 1.8f, hue, (70 * fade).toInt())
             }
@@ -830,6 +831,31 @@ class Motion {
                 fig.santaRide((f * (cols + 44) - 34) * 2, y * 2.0 + 8, now)
                 for (j in 1..12) { val rr = Random(now / 120 + j * 7L); g.dot(cx(x - j), cx(y + 3 + rr.nextInt(3) - j / 5), rd * (.75f - j * .04f), c("#FFE8A8"), 190 - j * 14) }       // glitter trail
             }
+        }
+        // confetti: small coloured leaves sail down, in waves
+        if (e.contains("confetti")) { val fallH = (h / pp + 8).toDouble()
+            for (i in 0 until 96) {
+                val a = Noise.hash(i, 1, 611); val b = Noise.hash(i, 2, 612); val speed = (7 + 6 * b) * u
+                val y = ((now % 3_600_000L) / 1000.0 * speed + a * fallH * 3) % (fallH * 1.4); if (y > fallH) continue
+                val x = Noise.hash(i, 3, 613) * cols + sin(now / 700.0 + i) * 1.6; val turn = sin(now / 220.0 + i * 1.7)
+                val col = c(listOf("#E8604C", "#F2BE5A", "#7FCB94", "#78B4E6", "#ECE2C4", "#D678BE")[i % 6]); val sz = (if (u < 1) .8f else 1.05f) * rd
+val px = (x * pp).toFloat(); val py = ((y - 4) * pp).toFloat(); val lit = Px.mul(col, .75 + .25 * turn)
+                g.dot(px, py, sz, lit); g.dot(px, py + pp, sz, lit); if (turn > -.3) { g.dot(px + pp, py, sz, lit); g.dot(px + pp, py + pp, sz, lit) }          // a leaf of two by two dots turns its edge
+            }
+        }
+        // paper lanterns rise from the shore and glow
+        if (e.contains("lanterns")) for (i in 0 until 9) {
+            val speed = 38_000L + i * 3_700L; val f = ((now + i * 9_100L) % speed).toDouble() / speed
+            val x = (4 + Noise.hash(i, ((now + i * 9_100L) / speed).toInt(), 621) * (cols - 10) + 1.6 * sin(now / 2300.0 + i)).roundToInt(); val y = (d.shoreRow - 1 - f * (d.shoreRow + 5)).roundToInt()
+            val fl = .85 + .15 * sin(now / 160.0 + i * 2) ; if (d.night) glow(x + 1, y + 2, 5.0, c("#FF9A3C"), (70 * fl).toInt())
+            sprite(x, y, if (i % 3 == 0) arrayOf("ooo", "oYo", "oYo", "rYr") else arrayOf("oo", "Yo", "rY"), mapOf('o' to c("#EC963C"), 'Y' to Px.mix(c("#E8A050"), c("#FFF0B4"), fl), 'r' to c("#96461E")), lights = "oY", shade = false)
+            if (d.lakeState < 2 && f < .4) g.dot(cx(x + 1), cx(d.shoreRow + (d.shoreRow - y) / 4 + 2), rd * 1.5f, c("#EC963C"), (90 * (1 - f / .4)).toInt())
+        }
+        // a shower of falling stars
+        if (e.contains("meteors") && d.night) for (s in 0..2) {
+            val len = 2_600L + s * 900L; val slot = (now / len % 1_000_000).toInt(); fun q(n: Int) = Noise.hash(slot, n + s * 10, 631)
+            if (q(0) > .8) continue
+            star((.1 + q(1) * .8) * bw, (.03 + q(2) * .24) * h, now % len - (q(3) * (len - 1000)).toLong(), q(4) < .5, q(5))
         }
         // rare guests: a few seconds now and then, decided by the clock so every phone sees the same
         val slot = now / 1_800_000L; val rnd = Random(slot * 977 + d.place)

@@ -341,6 +341,10 @@ object Scene {
             }
             val weekend = inp.sim || inp.weekday == 1 || inp.weekday == 7
             val daytime = inp.sim || (h in 9.5..16.5)
+            // rockets on the whole of New Year's Eve while it is dark, by day a minute now and then; around midnight the big ones
+            val nowAndThen = (h * 60).toInt() % 5 == 0
+            val newYear = (md == 1231 && (night || nowAndThen)) || (md == 101 && night && h < 4)
+            if ((md == 1231 && h >= 23.8) || (md == 101 && h < 0.75)) events += "finale"
             if (Place.isStMoritz(inp.place)) {
                 val ice = inp.iceCm
                 val horses = inp.month == 2 && weekend && solid && daytime && (ice < 0 || ice >= 27)
@@ -349,11 +353,11 @@ object Scene {
                 if (marathon) events += "marathon"
                 if (solid && !cars && !horses && daytime) { events += "skaters"; events += "skiers" }
                 if (lakeState == 0 && inp.month in 6..9 && (inp.wx?.code ?: 0) < 95 && (inp.sim || (h in 11.0..18.5 && (inp.wx?.wind ?: 0.0) >= 8))) events += "boats"
-                if ((md == 1231 && h >= 23.9) || (md == 101 && h < 0.7) || (md == 801 && h in 21.5..23.5) || (inp.sim && (md == 1231 || md == 801))) events += "fireworks"
+                if (newYear || (md == 801 && night && h > 12) || (inp.sim && (md == 1231 || md == 801))) events += "fireworks"
                 if (inp.month == 12 && inp.day in 6..23 && inp.place == Place.ST_MORITZ) events += "sledge"
             } else {
-                if ((md == 1231 && h >= 23.9) || (md == 101 && h < 0.7) || (inp.sim && md == 1231)) events += "fireworks"
-                if (inp.place == Place.BERGSEE && ((md == 801 && h in 21.5..23.5) || (inp.sim && md == 801))) events += "fireworks"
+                if (newYear || (inp.sim && md == 1231)) events += "fireworks"
+                if (inp.place == Place.BERGSEE && ((md == 801 && night && h > 12) || (inp.sim && md == 801))) events += "fireworks"
             }
             if (inp.place == Place.NYHAVN) {
                 if (h in 9.5..21.0 || inp.sim) events += "canalboat"
@@ -376,11 +380,11 @@ object Scene {
             if (md == 214) events += "hearts"
             if (inp.stormG >= 3) events += "aurora"
             if (inp.place == Place.ST_MORITZ && night && inp.month in 11..12 || inp.place == Place.ST_MORITZ && night && inp.month in 1..3) events += "yeti"
-            if ("xmas" in inp.off) { events -= setOf("santa", "sledge", "nicholas"); if (md == 1231 || md == 101) events -= "fireworks"; tree = false }
+            if ("xmas" in inp.off) { events -= setOf("santa", "sledge", "nicholas"); if (md == 1231 || md == 101) events -= setOf("fireworks", "finale"); tree = false }
             if ("fest" in inp.off) events -= setOf("easter", "halloween", "hearts")
             if ("nat" in inp.off && (md == 801 || md == 815)) events -= "fireworks"
             // the day of one's own: fireworks all night, by day for a minute now and then
-            if ("fireworks" in inp.own && (night || (h * 60).toInt() % 5 == 0)) events += "fireworks"
+            if ("fireworks" in inp.own && (night || nowAndThen)) events += "fireworks"
             events += inp.own - "fireworks" - "snow"
             events += "rare"                                // the UFO, dolphins and other rare guests decide by the clock
 

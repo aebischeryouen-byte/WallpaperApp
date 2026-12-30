@@ -93,6 +93,9 @@ class MotionTest {
         val ea = at(2027, 3, 28, 11, 0)
         frames("easter", inp(ea, summer, 3, 28, snowD = 0.0), span(ea, 40_000, 6000, 750, 4))
         frames("birthday", inp(at(2027, 1, 24, 12, 0), sunny, 1, 24).copy(own = setOf("birthday")), List(4) { at(2027, 1, 24, 12, 0) + it * 2000L })
+        val ny = at(2026, 12, 31, 21, 0)
+        for (e in listOf("confetti", "lanterns", "meteors", "aurora", "fireworks")) frames("fx_$e", inp(ny, clear, 12, 31).copy(off = setOf("xmas"), own = setOf(e)), List(5) { ny + it * 700L + 30_000L })
+        frames("fx_mix", inp(ny, clear, 12, 31, 12).copy(own = setOf("confetti", "lanterns", "fireworks", "hearts")), List(6) { ny + it * 900L })
         frames("hearts", inp(at(2027, 2, 14, 12, 0), sunny, 2, 14), span(feb, 30_000, 8000, 2000, 3))
         frames("halloween", inp(at(2026, 10, 31, 20, 0), Wx(6.0, 1, 20, 0.0, 0.0, 3.0, 0.0, 30000.0), 10, 31), List(5) { at(2026, 10, 31, 20, 0) + it * 150L })
     }
@@ -173,5 +176,15 @@ class MotionTest {
         frames("po_zug", inp(day, summer, 7, 15, 32, false, snowD = 0.0, ice = 0.0), listOf(5L, 10L, 14L).map { day / 57_000 * 57_000 + it * 1000 })
         frames("po_start", inp(day, summer, 7, 15, Place.STARTPLATZ, snowD = 0.0, ice = 0.0), listOf(20L, 31L, 36L, 43L, 48L, 60L).map { day / 90_000 * 90_000 + it * 1000 })
         frames("po_startn", inp(nt, clear, 12, 20, Place.STARTPLATZ, snowD = 0.0, ice = 0.0), listOf(20L, 34L, 42L).map { nt / 90_000 * 90_000 + it * 1000 })
+    }
+    /** The sky is never empty for long: some rocket is up in each ten seconds of an hour, at a pixel place and a poster. */
+    @Test fun rocketsKeepComing() {
+        for (at in listOf(0, 12)) { place = at; val t0 = at(2026, 12, 31, 21, 0); val with = base(inp(t0, clear, 12, 31, at).copy(own = setOf("fireworks"))).second; val without = base(inp(t0, clear, 12, 31, at).copy(off = setOf("xmas"))).second
+            class Count : Pen { var n = 0; override fun dot(x: Float, y: Float, r: Float, color: Int, alpha: Int) { n++ }
+                override fun ring(x: Float, y: Float, r: Float, width: Float, color: Int, alpha: Int) {}
+                override fun line(x0: Float, y0: Float, x1: Float, y1: Float, width: Float, color: Int, alpha: Int) {}
+                override fun wash(color: Int, alpha: Int) {} }
+            val a = Motion(); val b = Motion(); var seen = t0; var t = t0
+            while (t < t0 + 3_600_000) { val x = Count(); val y = Count(); a.draw(x, with, t, true, p, bw, H); b.draw(y, without, t, true, p, bw, H); if (x.n > y.n + 30) seen = t; org.junit.Assert.assertTrue("no rocket at $at for ${(t - seen) / 1000} s", t - seen < 10_000); t += 200 } }
     }
 }

@@ -35,6 +35,8 @@ class SceneView(ctx: Context) : View(ctx) {
     override fun onDetachedFromWindow() { super.onDetachedFromWindow(); SceneBus.forget(onBus); handler.removeCallbacks(tick); renderer.release() }
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { renderer.setSize(w, h) }
     fun refresh() { renderer.reloadForecast(); renderer.setSize(width, height); invalidate() }
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: android.view.MotionEvent): Boolean { if (e.action == android.view.MotionEvent.ACTION_DOWN) { renderer.tap(e.x, e.y, System.currentTimeMillis()); return true }; return super.onTouchEvent(e) }
     override fun onDraw(canvas: Canvas) {
         renderer.draw(canvas, System.currentTimeMillis(), true)
         handler.removeCallbacks(tick); handler.postDelayed(tick, 66)
@@ -60,7 +62,7 @@ class MainActivity : Activity() {
             setOnClickListener { onClick() }
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (48 * dp).toInt()).apply { topMargin = (8 * dp).toInt() }
         }
-        root.addView(text("ST. MORITZ", 22f, brass, true))
+        root.addView(text("PIXEL PANORAMA", 22f, brass, true))
         preview = SceneView(this)
         val ph = (resources.displayMetrics.heightPixels * 0.42f).toInt()
         val pw = (ph * resources.displayMetrics.widthPixels.toFloat() / resources.displayMetrics.heightPixels).toInt()
@@ -80,6 +82,15 @@ class MainActivity : Activity() {
         })
         root.addView(button("Wetter jetzt laden") { WeatherWorker.runNow(this); status.text = "Lade Wetter …" })
 
+        root.addView(text("Ort", 15f, ivory, true))
+        val place = RadioGroup(this)
+        (listOf("Automatisch (nach Standort)") + Place.names).forEachIndexed { i, s ->
+            place.addView(RadioButton(this).apply { text = s; id = 50 + i; setTextColor(ivory); typeface = Typeface.MONOSPACE; buttonTintList = android.content.res.ColorStateList.valueOf(green) })
+        }
+        place.check(51 + Prefs.place(this))
+        place.setOnCheckedChangeListener { _, id -> Prefs.of(this).edit().putInt("place", id - 51).apply(); SceneBus.changed(); preview.refresh(); showStatus() }
+        root.addView(place)
+
         root.addView(text("Animation", 15f, ivory, true))
         val mode = RadioGroup(this)
         listOf("Automatisch (Stromsparmodus: statisch)", "Immer live", "Immer statisch").forEachIndexed { i, s ->
@@ -92,12 +103,12 @@ class MainActivity : Activity() {
         root.addView(text("Datum testen (Ereignisse zeigen sich zu jeder Tageszeit)", 15f, ivory, true))
         val sim = RadioGroup(this)
         val sims = listOf(0 to "Heute", 1220 to "20. Dezember", 1231 to "31. Dezember (Feuerwerk)", 128 to "28. Januar (Autos)", 207 to "7. Februar (Pferderennen)",
-            313 to "13. März (Skimarathon)", 715 to "15. Juli (Segelboote)", 801 to "1. August (Feuerwerk)", 1015 to "15. Oktober (Lärchen)")
+            313 to "13. März (Skimarathon)", 328 to "28. März (Ostern 2027)", 623 to "23. Juni (Sankt Hans in Kopenhagen)", 715 to "15. Juli (Segelboote)", 801 to "1. August (Feuerwerk)", 815 to "15. August (Feuerwerk in Italien)", 1015 to "15. Oktober (Lärchen)", 1031 to "31. Oktober (Halloween)", 1206 to "6. Dezember (St. Nikolaus in Fribourg)", 1224 to "24. Dezember (Heiligabend)")
         sims.forEachIndexed { i, (v, s) -> sim.addView(RadioButton(this).apply { text = s; id = 20 + i; setTextColor(ivory); typeface = Typeface.MONOSPACE; buttonTintList = android.content.res.ColorStateList.valueOf(green) }) }
         sim.check(20 + sims.indexOfFirst { it.first == Prefs.simDate(this) }.coerceAtLeast(0))
         sim.setOnCheckedChangeListener { _, id -> Prefs.of(this).edit().putInt("sim", sims[id - 20].first).apply(); SceneBus.changed(); preview.refresh() }
         root.addView(sim)
-        root.addView(text("Widget: lange auf den Startbildschirm drücken, Widgets, St. Moritz Prognose.", 12f, green))
+        root.addView(text("Widget: lange auf den Startbildschirm drücken, Widgets, Pixel Panorama.", 12f, green))
 
         setContentView(ScrollView(this).apply { setBackgroundColor(Color.BLACK); addView(root) })
         WeatherWorker.schedule(this)
@@ -126,6 +137,9 @@ class MainActivity : Activity() {
                 DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(f.fetchedAt))))
             append("\nStandort: ").append(if (!loc) "aus (St. Moritz)" else if (bg) "an, auch im Hintergrund" else "an, nur wenn die App offen ist")
             if (f != null) append("  %.2f, %.2f".format(f.lat, f.lon))
+            val pl = Prefs.place(this@MainActivity).let { if (it >= 0) it else Place.near(f?.lat ?: 46.5, f?.lon ?: 9.8) }
+            val sd = WeatherRepo.snowDepth(this@MainActivity, pl)
+            append("\nBild: ").append(Place.names[pl]).append(if (sd < 0) "" else ", Schnee %.0f cm".format(sd * 100))
             val ice = WeatherRepo.iceCm(this@MainActivity)
             append("\nSt. Moritzersee: ").append(when { ice < 0 -> "noch unbekannt"; ice == 0.0 -> "offen"; ice < 10 -> "dünnes Eis, ca. %.0f cm (geschätzt)".format(ice); else -> "gefroren, ca. %.0f cm (geschätzt)".format(ice) })
         }

@@ -12,6 +12,9 @@ object Prefs {
 
     /** A test date for the seasons: 0 off, else month*100 + day. */
     fun simDate(ctx: Context) = of(ctx).getInt("sim", 0)
+
+    /** The place shown: -1 the nearest to the phone, else one of Place. */
+    fun place(ctx: Context) = of(ctx).getInt("place", -1)
 }
 
 /** Messages inside the app process: a tap on the widget, new weather. */

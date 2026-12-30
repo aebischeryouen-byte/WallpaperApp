@@ -219,6 +219,28 @@ object WeatherRepo {
         } finally { con.disconnect() }
     }
 
+    /** Real snow depth (m) at each place of the wallpaper, from Open-Meteo, every 3 hours. */
+    val PLACE_LAT = doubleArrayOf(46.4985, 55.6798, 44.1067, 46.8065); val PLACE_LON = doubleArrayOf(9.8384, 12.5907, 9.7290, 7.1630)
+    suspend fun refreshSnow(ctx: Context) = withContext(Dispatchers.IO) {
+        val p = Prefs.of(ctx)
+        if (System.currentTimeMillis() - p.getLong("snow_at", 0) < 3 * 3_600_000L) return@withContext
+        val url = "https://api.open-meteo.com/v1/forecast?latitude=" + PLACE_LAT.joinToString(",") + "&longitude=" + PLACE_LON.joinToString(",") + "&current=snow_depth"
+        val con = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 15_000; readTimeout = 15_000 }
+        try {
+            if (con.responseCode != 200) return@withContext
+            val arr = org.json.JSONArray(con.inputStream.bufferedReader().readText())
+            val e = p.edit()
+            for (i in 0 until arr.length()) {
+                val cur = arr.getJSONObject(i).optJSONObject("current") ?: continue
+                if (!cur.isNull("snow_depth")) e.putFloat("snow_$i", cur.getDouble("snow_depth").toFloat())
+            }
+            e.putLong("snow_at", System.currentTimeMillis()).apply()
+        } finally { con.disconnect() }
+    }
+
+    /** Snow depth in m at a place, or -1 if not known yet. */
+    fun snowDepth(ctx: Context, place: Int): Double = Prefs.of(ctx).let { if (it.getLong("snow_at", 0) == 0L || !it.contains("snow_$place")) -1.0 else it.getFloat("snow_$place", 0f).toDouble() }
+
     /** Estimated ice in cm, or -1 if not known yet. */
     fun iceCm(ctx: Context): Double = Prefs.of(ctx).let { if (it.getLong("ice_at", 0) == 0L) -1.0 else it.getFloat("ice_cm", 0f).toDouble() }
 }

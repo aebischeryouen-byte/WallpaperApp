@@ -1,0 +1,127 @@
+package ch.youen.stmoritz
+
+import org.junit.Test
+import java.io.File
+import java.util.Calendar
+import java.util.TimeZone
+
+/** Draws the moving parts over the scene, frame by frame, into PNG files, the way the phone does. */
+class MotionTest {
+    private val lat = 46.4985; private val lon = 9.8384
+    private val W = 720; private val H = 1560
+    private val p = (W / Scene.VIEW.toDouble()).toFloat()
+    private val bw = Math.ceil(Scene.COLS * p.toDouble()).toInt()
+
+    private fun at(y: Int, m: Int, d: Int, h: Int, min: Int): Long = Calendar.getInstance(TimeZone.getTimeZone("Europe/Zurich")).apply { clear(); set(y, m - 1, d, h, min) }.timeInMillis
+
+    /** Writes each call as a line of text; tools/draw_motion.py paints them. */
+    private class TextPen(val sb: StringBuilder) : Pen {
+        override fun dot(x: Float, y: Float, r: Float, color: Int, alpha: Int) { sb.append("d $x $y $r ${color and 0xFFFFFF} $alpha\n") }
+        override fun ring(x: Float, y: Float, r: Float, width: Float, color: Int, alpha: Int) { sb.append("o $x $y $r $width ${color and 0xFFFFFF} $alpha\n") }
+        override fun line(x0: Float, y0: Float, x1: Float, y1: Float, width: Float, color: Int, alpha: Int) { sb.append("l $x0 $y0 $x1 $y1 $width ${color and 0xFFFFFF} $alpha\n") }
+        override fun wash(color: Int, alpha: Int) { sb.append("w ${color and 0xFFFFFF} $alpha\n") }
+    }
+    private object NoPen : Pen {
+        override fun dot(x: Float, y: Float, r: Float, color: Int, alpha: Int) {}
+        override fun ring(x: Float, y: Float, r: Float, width: Float, color: Int, alpha: Int) {}
+        override fun line(x0: Float, y0: Float, x1: Float, y1: Float, width: Float, color: Int, alpha: Int) {}
+        override fun wash(color: Int, alpha: Int) {}
+    }
+
+    private fun base(inp: SceneInput): Pair<String, SceneDyn> {
+        val res = Scene.build(inp)
+        val sb = StringBuilder("${res.cols} ${res.rows} $p\n")
+        for (i in res.color.indices) sb.append(Integer.toHexString(res.color[i] and 0xFFFFFF)).append(':').append(res.size[i].toInt()).append(' ')
+        return sb.toString() to res.dyn
+    }
+
+    /** Draws frames at the given times; warms up 3 s before the first so smoke and fireworks are under way. */
+    private fun frames(name: String, inp: SceneInput, times: List<Long>, flash: Long = -1, rare: List<Long>? = null) {
+        val (img, d) = base(inp)
+        val m = Motion(); m.forceFlashAt = flash
+        var t = times.first() - 3000
+        File("build/motion").mkdirs(); File("build/motion/$name.base").writeText(img)
+        for ((n, ft) in times.withIndex()) {
+            while (t < ft) { m.draw(NoPen, d, t, true, p, bw, H); t += 66 }
+            m.forceRareAt = rare?.get(n) ?: -1L
+            val sb = StringBuilder(); m.draw(TextPen(sb), d, ft, true, p, bw, H)
+            File("build/motion/${name}_$n.ops").writeText(sb.toString()); t = ft + 66
+        }
+    }
+
+    private fun inp(t: Long, wx: Wx, m: Int, d: Int, place: Int = 0, sim: Boolean = true, storm: Int = 0, snowD: Double = -1.0): SceneInput {
+        val c = Calendar.getInstance(TimeZone.getTimeZone("Europe/Zurich")).apply { timeInMillis = t }
+        val hour = c.get(Calendar.HOUR_OF_DAY) + c.get(Calendar.MINUTE) / 60.0
+        return SceneInput(hour, 8.0, 16.9, Astro.sun(t, lat, lon), Astro.moon(t, lat, lon), wx, m, d, 0.0, Math.ceil(H / p.toDouble()).toInt(), t / 3_600_000L, -1.0, 1, sim, storm, place, 2027, snowD)
+    }
+    /** n frames from offset a, one every step ms, within the cycle that starts after t. */
+    private fun span(t: Long, cycle: Long, a: Long, step: Long, n: Int) = List(n) { t / cycle * cycle + cycle + a + it * step }
+
+    private val clear = Wx(-8.0, 0, 5, 0.0, 0.0, 4.0, 0.0, 30000.0)
+    private val sunny = Wx(-3.0, 1, 15, 0.0, 0.0, 6.0, 200.0, 40000.0)
+    private val summer = Wx(22.0, 2, 30, 0.0, 0.0, 12.0, 250.0, 40000.0)
+    private val storm = Wx(14.0, 95, 100, 3.0, 0.0, 20.0, 250.0, 8000.0)
+    private val snow = Wx(-2.0, 73, 95, 0.6, 0.8, 10.0, 220.0, 4000.0)
+    private val fog = Wx(-1.0, 45, 100, 0.0, 0.0, 2.0, 0.0, 300.0)
+
+    @Test fun stMoritz() {
+        val jul = at(2027, 7, 15, 14, 0); val feb = at(2027, 2, 7, 13, 0); val jan = at(2027, 1, 28, 21, 30); val jn = at(2027, 1, 15, 12, 0)
+        val mar = at(2027, 3, 14, 10, 0); val nye = at(2026, 12, 31, 23, 59); val ev = at(2026, 12, 20, 18, 10); val ngt = at(2026, 12, 30, 1, 0)
+        frames("boats", inp(jul, summer, 7, 15), List(5) { jul + it * 1500L })
+        frames("horses", inp(feb, sunny, 2, 7), List(5) { feb + it * 400L })
+        frames("cars", inp(jan, clear, 1, 28), List(5) { jan + it * 500L })
+        frames("marathon", inp(mar, sunny, 3, 14), List(3) { mar + it * 700L })
+        frames("skaters", inp(jn, sunny, 1, 15), List(4) { jn + it * 1500L })
+        frames("fireworks", inp(nye, clear, 12, 31), List(8) { nye + it * 350L })
+        frames("gondola", inp(ev, clear, 12, 20), span(ev, 48_000, 2000, 5000, 4))
+        frames("train", inp(ev, clear, 12, 20), span(ev, 104_000, 17000, 1500, 4))
+        frames("sledge", inp(jn, sunny, 12, 20), span(jn, 104_000, 67000, 1100, 4))
+        frames("roadcar", inp(ev, clear, 12, 20), span(ev, 26_000, 3000, 1500, 4))
+        frames("aurora", inp(ngt, clear, 12, 30, storm = 4), List(3) { ngt + it * 800L })
+        frames("storm", inp(jul + 7 * 3_600_000L, storm, 7, 15), List(3) { jul + 7 * 3_600_000L + it * 100L }, jul + 7 * 3_600_000L)
+        frames("snow", inp(ev, snow, 12, 20), List(3) { ev + it * 500L })
+        frames("fog", inp(at(2026, 12, 30, 15, 30), fog, 12, 30), List(2) { at(2026, 12, 30, 15, 30) + it * 4000L })
+        // easter eggs
+        frames("ufo", inp(ngt, clear, 12, 30), span(ngt, 60_000, 0, 1500, 4), rare = listOf(900L, 4000L, 6000L, 9500L))
+        frames("nessie", inp(jul, summer, 7, 15), span(jul, 60_000, 0, 1500, 4), rare = listOf(500L, 1200L, 4000L, 11000L))
+        frames("yeti", inp(ngt, clear, 12, 30), span(ngt, 60_000, 0, 1500, 4), rare = listOf(13000L, 13000L, 13000L, 13000L))
+        frames("santa", inp(at(2026, 12, 24, 19, 0), clear, 12, 24), span(ev, 45_000, 5000, 1500, 4))
+        val ea = at(2027, 3, 28, 11, 0)
+        frames("easter", inp(ea, summer, 3, 28, snowD = 0.0), span(ea, 40_000, 6000, 750, 4))
+        frames("birthday", inp(at(2027, 1, 24, 12, 0), sunny, 1, 24), List(4) { at(2027, 1, 24, 12, 0) + it * 2000L })
+        frames("hearts", inp(at(2027, 2, 14, 12, 0), sunny, 2, 14), span(feb, 30_000, 8000, 2000, 3))
+        frames("halloween", inp(at(2026, 10, 31, 20, 0), Wx(6.0, 1, 20, 0.0, 0.0, 3.0, 0.0, 30000.0), 10, 31), List(5) { at(2026, 10, 31, 20, 0) + it * 150L })
+    }
+
+    @Test fun nyhavn() {
+        val day = at(2027, 6, 15, 14, 0); val nt = at(2026, 12, 20, 18, 0)
+        frames("ny_day", inp(day, summer, 6, 15, Place.NYHAVN), span(day, 140_000, 8000, 2500, 5))
+        frames("ny_night", inp(nt, clear, 12, 20, Place.NYHAVN), span(nt, 140_000, 9000, 2500, 3))
+        frames("ny_viking", inp(day, summer, 6, 15, Place.NYHAVN), span(day, 70_000, 40_000, 1000, 4), rare = listOf(3000L, 5000L, 7000L, 9000L))
+        frames("ny_fire", inp(at(2027, 6, 23, 22, 30), summer, 6, 23, Place.NYHAVN), List(4) { at(2027, 6, 23, 22, 30) + it * 200L })
+    }
+
+    @Test fun riviera() {
+        val day = at(2027, 7, 15, 13, 0); val nt = at(2027, 7, 15, 23, 30)
+        frames("it_day", inp(day, summer, 7, 15, Place.RIVIERA), span(day, 180_000, 91_500, 1300, 5))
+        frames("it_vespa", inp(day, summer, 7, 15, Place.RIVIERA), span(day, 40_000, 2_000, 1500, 4))
+        frames("it_night", inp(nt, summer, 7, 15, Place.RIVIERA, sim = false), span(nt, 9000, 300, 1100, 8))
+        frames("it_dolphin", inp(day, summer, 7, 15, Place.RIVIERA), span(day, 150_000, 20_000, 300, 6), rare = listOf(3000L, 3200L, 3500L, 3900L, 4200L, 4600L))
+        frames("it_ferry", inp(day, summer, 7, 15, Place.RIVIERA), span(day, 150_000, 50_000, 4000, 3))
+    }
+
+    @Test fun taps() {
+        val nt = at(2026, 7, 30, 23, 0); val (img, d) = base(inp(nt, summer, 7, 30, Place.RIVIERA, sim = false))
+        val m = Motion(); var t = nt - 500; File("build/motion").mkdirs(); File("build/motion/tap.base").writeText(img)
+        while (t < nt) { m.draw(NoPen, d, t, true, p, bw, H); t += 66 }
+        m.tap(200f, 1200f, nt, 127 * p); m.tap(500f, 260f, nt, 127 * p); m.tap(510f, 262f, nt + 200, 127 * p)
+        for (n in 0..5) { val sb = StringBuilder(); m.draw(TextPen(sb), d, nt + 250 + n * 300L, true, p, bw, H); File("build/motion/tap_$n.ops").writeText(sb.toString()) }
+    }
+
+    @Test fun fribourg() {
+        val day = at(2027, 7, 15, 13, 0); val nt = at(2026, 12, 6, 18, 0)
+        frames("fr_day", inp(day, summer, 7, 15, Place.FRIBOURG), span(day, 2_760_000, 1500, 2600, 5))
+        frames("fr_night", inp(nt, clear, 12, 20, Place.FRIBOURG), span(nt, 2_760_000, 2500, 2600, 3))
+        frames("fr_nick", inp(nt, clear, 12, 6, Place.FRIBOURG), span(nt, 50_000, 14_000, 2500, 4))
+    }
+}

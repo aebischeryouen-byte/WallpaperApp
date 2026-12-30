@@ -1,17 +1,19 @@
-# St. Moritz Live Wallpaper
+# Pixel Panorama Live Wallpaper
 
-A live wallpaper for Android in a retro dot style: a village by a lake in the mountains, inspired by St. Moritz, showing the weather where the phone is.
+A live wallpaper for Android made of dots: four places, showing the weather where the phone is.
+
+## Places
+St. Moritz, Copenhagen (Nyhavn), Italy (Cinque Terre) and Fribourg. Pick one in the app, or let the app take the nearest.
 
 ## What it shows
 - Sky by the real position of the sun and moon (with phase), clouds, snow, rain, fog and storms from Open-Meteo
-- House windows that turn on and off one by one in the evening and morning, lamps on the promenade, a red blinking antenna
-- A Christmas tree from 15 November to the end of February
-- The lake with ice floes in December, frozen January to March, open in summer
-- Cars racing on the frozen lake in the last week of January
-- Snow in winter, meadows in summer
+- Snow on the ground by the real snow depth at the place (Open-Meteo), ice on Lake St. Moritz estimated from the real temperatures
+- Windows that turn on and off, lamps, chimney smoke, trains, boats, a gondola, a funicular, a lighthouse, and more
+- Events by date (races on the frozen lake, ski marathon, fireworks, Christmas lights) and a few hidden surprises
+- Taps: a ripple on the water, a falling star in the sky, a firework after a double tap
 
 ## Widget
-"St. Moritz Prognose" shows today: now, every 3 hours, sunrise and sunset. Tapping a slot shows that hour in the wallpaper for 6 seconds.
+"Pixel Panorama" shows today: now, every 3 hours, sunrise and sunset. Tapping a slot shows that hour in the wallpaper for 6 seconds.
 
 ## Battery
 Live mode animates at about 15 frames per second while the wallpaper is visible. In Battery Saver it switches to a still picture updated each minute (or choose always live or always still in the app).

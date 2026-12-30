@@ -18,6 +18,7 @@ class WeatherWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
         val f = runCatching { WeatherRepo.refresh(applicationContext) }.getOrNull()
         runCatching { WeatherRepo.refreshIce(applicationContext) }
         runCatching { WeatherRepo.refreshStorm(applicationContext) }
+        runCatching { WeatherRepo.refreshSnow(applicationContext) }
         ForecastWidget.updateAll(applicationContext)
         SceneBus.changed()
         return if (f != null) Result.success() else Result.retry()

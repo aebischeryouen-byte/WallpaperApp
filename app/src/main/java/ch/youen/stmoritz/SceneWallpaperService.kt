@@ -62,6 +62,11 @@ class SceneWallpaperService : WallpaperService() {
             schedule(0)
         }
 
+        override fun onCommand(action: String?, x: Int, y: Int, z: Int, extras: android.os.Bundle?, resultRequested: Boolean): android.os.Bundle? {
+            if (action == android.app.WallpaperManager.COMMAND_TAP && live()) { renderer.tap(x.toFloat(), y.toFloat(), System.currentTimeMillis()); schedule(0) }
+            return super.onCommand(action, x, y, z, extras, resultRequested)
+        }
+
         override fun onOffsetsChanged(xOffset: Float, yOffset: Float, xStep: Float, yStep: Float, xPixels: Int, yPixels: Int) {
             renderer.xOffset = xOffset
             if (!live()) schedule(0)

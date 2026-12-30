@@ -67,12 +67,15 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
         val res = Scene.build(inp)
         val bmp = if (into != null && into.width == bw && into.height == h) into else Bitmap.createBitmap(bw, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp); c.drawColor(Color.BLACK)
-        val pp = p; val rd = pp * 0.36f
+        val pp = p; val rd = pp * 0.4f
         val pt = Paint(Paint.ANTI_ALIAS_FLAG)
         for (r in 0 until res.rows) for (col in 0 until res.cols) {
             val i = r * res.cols + col
             pt.color = res.color[i]
-            val rad = when (res.size[i]) { Scene.SIZE_BIG -> rd * 1.15f; Scene.SIZE_SMALL -> rd * 0.7f; else -> rd }
+            // halftone: brighter dots are larger, dark ones shrink toward black
+            val v = res.color[i]; val lum = (0.3f * Px.r(v) + 0.59f * Px.g(v) + 0.11f * Px.b(v)) / 255f
+            val tone = (0.55f + 0.75f * sqrt(lum)).coerceIn(0.55f, 1.12f)
+            val rad = when (res.size[i]) { Scene.SIZE_BIG -> rd * 1.22f; Scene.SIZE_SMALL -> rd * 0.7f; else -> rd * tone }
             c.drawCircle(col * pp + pp / 2, r * pp + pp / 2, rad, pt)
         }
         return bmp to res.dyn
@@ -322,7 +325,7 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
         }
         if (e.contains("skaters")) for (i in 0 until 5) {
             val a = (if (live) now / 5000.0 else 0.0) * (1 + i * .15) + i * 1.3
-            val x = ((d.shoreRow * 0 + 46 + (8 + i * 4) * cos(a) - 20 + i * 9) * pp).toFloat(); val y = ((d.shoreRow + 8 + i * 3 + 2 * sin(a)) * pp).toFloat()
+            val x = ((Scene.COLS / 2 + (8 + i * 4) * cos(a) - 20 + i * 9) * pp).toFloat(); val y = ((d.shoreRow + 8 + i * 3 + 2 * sin(a)) * pp).toFloat()
             dot(c, x, y, rd * .7f, Px.hx(listOf("#E0483A", "#4A8FE0", "#EDE8D5", "#5CC46A", "#D9A441")[i])); dot(c, x, y - pp * .8f, rd * .55f, Px.hx("#2A2A2A"))
         }
         if (e.contains("skiers") || e.contains("marathon")) {

@@ -54,16 +54,16 @@ class SceneDyn(
 class SceneResult(val cols: Int, val rows: Int, val color: IntArray, val size: ByteArray, val dyn: SceneDyn)
 
 object Scene {
-    const val VIEW = 84                       // dots across the screen
-    const val COLS = 92                       // dots across the scene, 8 more for parallax
+    const val VIEW = 96                       // dots across the screen
+    const val COLS = 106                      // dots across the scene, 10 more for parallax
     /** Zoom: dots per design unit. The scene was drawn on a 60 wide grid; 1.05 shows it smaller, with land added at the sides. */
-    const val K = 1.05
-    const val SHORE_ROW = 110                 // the lake shore stays at this row
-    fun X(xd: Double) = (46 + (xd - 30) * K).roundToInt()
+    const val K = 1.2
+    const val SHORE_ROW = 126                 // the lake shore stays at this row
+    fun X(xd: Double) = (53 + (xd - 30) * K).roundToInt()
     fun Y(yd: Double) = (SHORE_ROW + (yd - 84) * K).roundToInt()
     fun X(xd: Int) = X(xd.toDouble()); fun Y(yd: Int) = Y(yd.toDouble())
     fun L(v: Double) = max(1, (v * K).roundToInt()); fun L(v: Int) = L(v.toDouble())
-    fun xd(c: Int) = (c - 46) / K + 30
+    fun xd(c: Int) = (c - 53) / K + 30
     fun yd(r: Int) = (r - SHORE_ROW) / K + 84
 
     private const val SKY: Byte = 0; private const val LAND: Byte = 1; private const val LIGHT: Byte = 2; private const val WATER: Byte = 3
@@ -101,6 +101,14 @@ object Scene {
         val col = IntArray(rows * cols); val kind = ByteArray(rows * cols)
         val nz = Random(4).let { r -> DoubleArray(rows * cols) { r.nextDouble() } }
         fun n(r: Int, c: Int) = nz[r.coerceIn(0, rows - 1) * cols + c.coerceIn(0, cols - 1)]
+        // clustered noise: soft blobs of about 4 dots, with a little grain, so snow lies in patches and not as salt
+        val cw = cols / 4 + 2; val coarse = Random(5).let { r -> DoubleArray((rows / 4 + 2) * cw) { r.nextDouble() } }
+        fun m(r: Int, c: Int): Double {
+            val fy = r.coerceIn(0, rows - 1) / 4.0; val fx = c.coerceIn(0, cols - 1) / 4.0; val y0 = fy.toInt(); val x0 = fx.toInt(); val ty = fy - y0; val tx = fx - x0
+            fun g(y: Int, x: Int) = coarse[y * cw + x]
+            val sm = (g(y0, x0) * (1 - tx) + g(y0, x0 + 1) * tx) * (1 - ty) + (g(y0 + 1, x0) * (1 - tx) + g(y0 + 1, x0 + 1) * tx) * ty
+            return .75 * sm + .25 * n(r, c)
+        }
         fun put(r: Int, c: Int, v: Int, k: Byte = LAND) { if (r in 0 until rows && c in 0 until cols) { col[r * cols + c] = v; kind[r * cols + c] = k } }
         val lights = ArrayList<DoubleArray>()   // r, c, strength
 
@@ -162,13 +170,13 @@ object Scene {
         val back = IntArray(cols) { c -> val x = xd(c)
             Y(57 - 6 * bump(x, 58.0, 13.0) - 4 * bump(x, 34.0, 10.0) - 3 * bump(x, 74.0, 8.0) + .8 * sin(x / 3.1) + jag[c] * .4) }
         for (c in 0 until cols) for (r in back[c] until shore) {
-            val clearing = snowAmt > 0 && (n(r, c) > .87 || (yd(r) in 60.0..64.0 && xd(c) in 46.0..54.0) || (yd(r) in 58.0..61.0 && xd(c) in 64.0..69.0))
+            val clearing = snowAmt > 0 && (m(r, c) > .78 || (yd(r) in 60.0..64.0 && xd(c) in 46.0..54.0) || (yd(r) in 58.0..61.0 && xd(c) in 64.0..69.0))
             val larch = inp.month == 10 && n(r, c) < .3
             put(r, c, Px.mix(if (clearing) Px.mul(SNOW, .8) else if (larch) Px.mul(LARCH, .85) else Px.mul(FIR, if ((r + c) % 3 != 0) .95 else .75), skyLow, .25))
         }
         val far = IntArray(cols) { c -> val x = xd(c); Y(66 - 4 * bump(x, 62.0, 9.0) - 2.5 * bump(x, 44.0, 7.0) + .6 * sin(x / 2.2)) }
         for (c in 0 until cols) for (r in far[c] until shore) {
-            val clearing = snowAmt > 0 && n(r, c) > .9
+            val clearing = snowAmt > 0 && m(r, c) > .8
             put(r, c, if (clearing) Px.mul(SNOW, .85) else Px.mul(FIR, if ((r + c) % 4 != 0) 1.0 else .8))
             if (r == far[c] && c % 2 == 0 && snowAmt > 0) put(r, c, Px.mul(SNOW, .75))
         }
@@ -183,8 +191,8 @@ object Scene {
             for (r in hill[c] until shore) {
                 val slope = onPiste(xd(c), yd(r))
                 val larch = inp.month == 10 && n(r, c) < .3
-                val v = if ((slope || n(r, c) > .84) && snowy(r, c)) Px.mul(SNOW, .9)
-                    else if (slope) MEADOW else if (larch) LARCH else Px.mul(FIR, if ((r + c) % 3 != 0) 1.0 else .78)
+                val v = if ((slope || m(r, c) > .77) && snowy(r, c)) Px.mul(SNOW, if (slope) .9 else .8)
+                    else if (slope) Px.mix(MEADOW, FIR, .45) else if (larch) LARCH else Px.mul(FIR, if ((r + c) % 3 != 0) 1.0 else .78)
                 put(r, c, v)
             }
             put(hill[c], c, if (c % 2 == 0 && snowAmt > 0) Px.mul(SNOW, .8) else Px.mul(FIR, .9))
@@ -374,7 +382,9 @@ object Scene {
                 val half = 1 + i * 4 / th + (if (i % 4 == 3) 1 else 0)
                 for (dc in -half..half) {
                     val lit = tr.nextDouble() < .3 && night
-                    val v = if (lit) palette[Math.floorMod(dc + i, 4)] else if ((dc + i) % 3 != 0) Px.hx("#0F3A22") else Px.hx("#14482B")
+                    val edge = abs(dc) == half && i % 2 == 0
+                    val v = if (lit) palette[Math.floorMod(dc + i, 4)] else if (edge && snowAmt > 0) Px.mul(SNOW, .95)
+                        else if ((dc + i) % 3 != 0) Px.hx("#1E5A34") else Px.hx("#287044")
                     put(tb - th + i, tcx + dc, v, if (lit) LIGHT else LAND)
                     if (lit) { lights += doubleArrayOf((tb - th + i).toDouble(), (tcx + dc).toDouble(), .5); treeLights += intArrayOf(tb - th + i, tcx + dc, v) }
                 }
@@ -390,12 +400,21 @@ object Scene {
         for (r in shore until rows) {
             val t = (r - shore).toDouble() / max(1, rows - shore)
             for (c in 0 until cols) {
-                if (lakeState == 2) put(r, c, Px.mul(Px.mix(iceFar, iceNear, t), .9 + .1 * n(r, c)), WATER)
+                if (lakeState == 2) put(r, c, Px.mul(Px.mix(iceFar, iceNear, t), .9 + .1 * m(r, c)), WATER)
                 else {
                     var v = Px.mix(lakeFar, lakeNear, t)
-                    if (lakeState == 1 && r > floes && n(r, c) > .62 - (r - floes) * .011) v = Px.mix(v, SNOW, .4 + .3 * n(r - 1, c))
+                    if (lakeState == 1 && r > floes && m(r, c) > .66 - (r - floes) * .005) v = Px.mix(v, SNOW, .22 + .18 * n(r - 1, c))
                     put(r, c, v, WATER)
                 }
+            }
+        }
+        // the village mirrored in still water, faint and broken by ripples
+        if (lakeState < 2) for (k in 1..L(14)) {
+            val rs = shore - 1 - k; val rw = shore + k; if (rs < 0 || rw >= rows) break
+            val a = .22 * (1 - k / L(14).toDouble())
+            for (c in 0 until cols) {
+                val cc = (c + (if ((rw * 3 + c) % 7 == 0) 1 else 0)).coerceAtMost(cols - 1)
+                if (kind[rw * cols + c] == WATER && (rw + c) % 4 != 0) col[rw * cols + c] = Px.mix(col[rw * cols + c], col[rs * cols + cc], a)
             }
         }
         // reflections of the lights, shimmering streaks
@@ -484,7 +503,7 @@ object Scene {
         val horizonRow = Y(58); val topRow = 6
         fun skyPos(az: Double, a: Double) = doubleArrayOf((az - 100) / 160 * VIEW + (COLS - VIEW) / 2, horizonRow - a / 55 * (horizonRow - topRow))
         val sp = skyPos(inp.sun.az, alt); val mp = skyPos(inp.moon.az, inp.moon.alt)
-        val r0d = 3.4
+        val r0d = 3.9
         // a rainbow opposite the sun, when it rains while the sun shines
         val rainbow = wx != null && alt in 4.0..40.0 && cover < .8 && (wx.precip > 0.1 || wx.code in 51..67 || wx.code in 80..82) && wx.temp > 1
         if (rainbow) events += "rainbow"
@@ -495,6 +514,7 @@ object Scene {
             if (kind[i] == LIGHT) sz = SIZE_BIG
             if (kind[i] == SKY) {
                 val twinkle = sr.nextDouble(); val tw2 = sr.nextDouble()
+                v = Px.mul(v, 1 - .22 * (1 - r.toDouble() / shore).coerceIn(0.0, 1.0).pow(2))     // the sky darkens toward the top
                 if (twinkle < starP) { v = Px.mix(v, IVORY, .3 + tw2 * .6); sz = SIZE_SMALL }
                 if (alt > -2) {
                     val ds = hypot(c - sp[0], r - sp[1])

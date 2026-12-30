@@ -88,6 +88,7 @@ class LakeView(private val g: Grid) {
         ground()
         woods(); town(); railway()
         for (t in things.sortedBy { it.first }) t.second()
+        signalbahn()
         shoreline()
         light()
         water()
@@ -186,11 +187,24 @@ class LakeView(private val g: Grid) {
             path += doubleArrayOf(gy(y0.toDouble()), gx(x0.toDouble()))
         }
         path += doubleArrayOf(gy(run.last().second.toDouble()), gx(run.last().first.toDouble()))
-        // the station up at Corviglia on the left
-        hz = .12f
-        val sr = ry(492); val sc = cx(170)
-        for (r in sr - 2..sr) for (c in sc - 2..sc + 2) put(r, c, if (r == sr - 2 && winter) snowC else Px.hx("#5A5048"))
-        if (lampsOn > .3 && g.h in 5.0..23.9 && winter) { lamp(sr - 1, sc - 1, pale, .5, 5); lamp(sr - 1, sc + 1, pale, .4, 5) }
+    }
+
+    /** Signal, the upper station of the Signalbahn on the left, and its rope down to St. Moritz Bad, which lies beyond the left edge. */
+    private fun signalbahn() {
+        val sr = ry(486); val sc = cx(170)
+        val from = doubleArrayOf(shore - 9.0, sc - 36.0); val to = doubleArrayOf(sr - 3.0, sc - 2.0)
+        hz = .08f
+        for (r in to[0].toInt()..from[0].toInt()) {
+            val f = (from[0] - r) / (from[0] - to[0]); val c = Motion.ropeCol(from, to, f).roundToInt()
+            if (c in 0 until cols && r in 0 until shore) { val i = r * cols + c; if (g.kind[i] == SKY) g.kind[i] = LAND; val v = g.col[i]; put(r, c, if (.3 * Px.r(v) + .59 * Px.g(v) + .11 * Px.b(v) > 115) Px.mix(v, Px.hx("#23272C"), .72) else Px.mix(v, Px.hx("#C4CCD4"), .42)) }
+        }
+        // the building: open to the left where the cabins come in, a snowy roof, windows to the lake
+        for (r in sr - 3..sr) for (c in sc - 2..sc + 4) put(r, c, when { r == sr - 3 -> if (winter) snowC else Px.hx("#6A6E72"); c < sc -> Px.hx("#2C3034"); r == sr -> Px.hx("#7A6E60"); else -> Px.hx("#94836C") })
+        for (c in intArrayOf(sc + 1, sc + 3)) put(sr - 1, c, glass)
+        if (lampsOn > .3 && g.h in 5.0..23.9 && winter) { lamp(sr - 1, sc + 1, pale, .5, 5); lamp(sr - 1, sc + 3, pale, .4, 5); lamp(sr - 1, sc - 1, WARM, .45, 5) }
+        g.lift = doubleArrayOf(from[0], from[1], to[0], to[1])
+        // a thunderstorm or a gale stops the cabins
+        g.liftTimes = if (storm || (inp.wx?.wind ?: 0.0) > 65) null else Signalbahn.departures(inp.month, inp.day, inp.weekday)
     }
     private val path = ArrayList<DoubleArray>()
     private fun ry0(y: Double) = gy(y).roundToInt()

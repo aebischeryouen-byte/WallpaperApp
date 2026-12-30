@@ -92,6 +92,9 @@ class SceneDyn(
     val streaks: List<IntArray> = emptyList(),       // lamps standing in the water: col, first and last row below the shore, color
     val run: List<IntArray> = emptyList(),           // the ski run from top to bottom: row, col
     val rail: IntArray? = null,                      // the railway: row of the track, first col
+    val lift: DoubleArray? = null,                   // the aerial tramway: row and col below, row and col above
+    val liftTimes: DoubleArray? = null,              // its departures today, in hours
+    val hour: Double = 0.0,                          // local time of day of this picture
     val lane: IntArray? = null,                      // the lake road: row, last col
 )
 
@@ -132,6 +135,7 @@ class Grid(val inp: SceneInput) {
     // only for places that bring their own light and clouds
     var ownLight = false; var cloudA: DoubleArray? = null; var tint: DoubleArray? = null
     val streaks = ArrayList<IntArray>(); var run: List<IntArray> = emptyList(); var rail: IntArray? = null; var lane: IntArray? = null
+    var lift: DoubleArray? = null; var liftTimes: DoubleArray? = null
 
     // light of the day
     val alt = inp.sun.alt
@@ -518,6 +522,6 @@ object Scene {
             wx != null && wx.code >= 95, iceMid, shore, cover, darkWindows,
             chimneys, gondola, events, lakeState, wx?.temp ?: 0.0, inp.place, road, beacon, flicker, laneTop, laneBottom,
             if (inp.moon.alt > 0 && cover < .8 && !ownLight) mp else null, if (alt > 1 && cover < .7 && !ownLight) sp else null, waterMid,
-            cols, tint, streaks, run, rail, lane))
+            cols, tint, streaks, run, rail, lift, liftTimes, inp.hour, lane))
     }
 }

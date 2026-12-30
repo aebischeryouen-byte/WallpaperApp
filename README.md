@@ -5,6 +5,7 @@ A live wallpaper for Android made of dots: five places, showing the weather wher
 ## Places
 St. Moritz, Copenhagen (Nyhavn), Italy (Cinque Terre) and Fribourg. Pick one in the app, or let the app take the nearest.
 A fifth one, St. Moritz seen across the lake, is painted realistically with finer dots after a photo. It is only shown when picked.
+There the Signalbahn runs by its timetable (or earlier, when a cabin is full), in real time.
 
 ## What it shows
 - Sky by the real position of the sun and moon (with phase), clouds, snow, rain, fog and storms from Open-Meteo

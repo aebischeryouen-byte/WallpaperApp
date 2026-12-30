@@ -346,6 +346,12 @@ class Motion {
         }
     }
 
+    companion object {
+        /** The rope of the tramway hangs through a little: its column at the share f of the way up. */
+        fun ropeCol(from: DoubleArray, to: DoubleArray, f: Double) = from[1] + (to[1] - from[1]) * f + 2.6 * sin(PI * f)
+    }
+    private fun ropeCol(l: DoubleArray, f: Double) = l[1] + (l[3] - l[1]) * f + 2.6 * sin(PI * f)
+
     // ---------- St. Moritz from the lake, realistic ----------
     /** The red railcars of the Rhaetian Railway: three dots high, four cars and a cab at the end. */
     private fun trainArt(): Array<String> {
@@ -358,8 +364,31 @@ class Motion {
     }
     private val railArt = trainArt()
 
+    private var clockOf: SceneDyn? = null; private var clockShift = 0L
+    /** The time of day of the picture in hours, running on by the second; in a preview it is the hour shown there. */
+    private fun clock(d: SceneDyn, now: Long): Double {
+        if (clockOf !== d) {
+            val s = (d.hour * 3_600_000).roundToInt() - (now - now % 60_000L)
+            if (clockOf == null || abs(s - clockShift) > 150_000L) clockShift = s      // the same clock goes on, whichever picture is there
+            clockOf = d
+        }
+        return (now + clockShift) / 3_600_000.0
+    }
+    private val cabinArt = arrayOf(".h.", "www", "rrr")
+
     private fun lakeView(d: SceneDyn, now: Long, live: Boolean) {
         val cols = d.cols; if (!live) return
+        // the Signalbahn: one cabin up, one down, by its timetable
+        val lf = d.lift; val times = d.liftTimes
+        if (lf != null && times != null && times.isNotEmpty()) {
+            val h = clock(d, now); val lit = d.dayness < .6
+            if (h > times.first() - .3 && h < times.last() + .4) for ((n, f) in Signalbahn.at(times, h).withIndex()) {
+                if (f > .985) continue                                                  // inside the station
+                val row = (lf[0] + (lf[2] - lf[0]) * f).roundToInt(); val x = ropeCol(lf, f).roundToInt() + (if (n == 0) -3 else 1)
+                sprite(x, row, cabinArt, mapOf('h' to c("#3A3E44"), 'w' to c(if (lit) "#FFE2A8" else "#E4E9EE"), 'r' to c("#D23A2E")), lights = if (lit) "w" else "", clip = 0 until cols)
+                if (lit) glow(x + 1, row + 1, 3.5, c("#FFE2A8"), 80)
+            }
+        }
         // the train comes in from the right on its embankment, waits at the station, and leaves again the way it came
         d.rail?.let { rl ->
             val k = now % 96_000L; val len = railArt[0].length; val stop = rl[1] + 6; val away = cols + 3 - stop

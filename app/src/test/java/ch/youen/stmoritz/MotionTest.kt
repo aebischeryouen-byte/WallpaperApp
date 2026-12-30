@@ -137,6 +137,10 @@ class MotionTest {
         frames("re_horses", inp(feb, sunny, 2, 7, L), List(3) { feb + it * 500L })
         frames("re_storm", inp(day, storm, 7, 15, L, false, snowD = 0.0), List(2) { day + it * 100L }, day)
         frames("re_fire", inp(at(2026, 12, 31, 23, 59), clear, 12, 31, L), List(4) { at(2026, 12, 31, 23, 59) + it * 500L })
+        val mor = at(2026, 12, 30, 10, 0)
+        frames("re_lift", inp(mor, sunny, 12, 30, L, false, snowD = .48, ice = 12.0), List(6) { mor + it * 45_000L })
+        val eve = at(2026, 12, 30, 17, 0)
+        frames("re_lifteve", inp(eve, clear, 12, 30, L, false, snowD = .48, ice = 12.0), List(6) { eve + it * 45_000L })
         frames("re_plane", inp(ev, clear, 12, 12, L, false, snowD = .4, ice = 0.0), span(ev, 420_000, 9000, 1000, 3))
     }
 }

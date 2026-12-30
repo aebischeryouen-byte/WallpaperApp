@@ -1,7 +1,6 @@
 package ch.youen.stmoritz
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -38,11 +37,8 @@ class PlacesActivity : Activity() {
             text = "Automatisch, nach Standort"; textSize = 14f; setTextColor(ivory); typeface = Typeface.MONOSPACE; background = back(-1); setPadding(px(14), px(16), px(14), px(16)); setOnClickListener { choose(-1) }
         })
         val pictures = ArrayList<Pair<Int, ImageView>>()
-        fun locked() { AlertDialog.Builder(this).setTitle("Nur in Pro").setMessage("Dieser Ort gehört zu Pixel Panorama Pro. Dort sind alle ${Place.names.size} Orte offen.").setPositiveButton("OK", null).show() }
-        val groups = listOf("Schweiz", "Europa", "Welt", "Erfunden").map { g -> g to Place.names.indices.filter { Place.group(it) == g } }
-        // the free app lists its open places first, then what Pro adds
-        val shown = if (!BuildConfig.FREE) groups else listOf("Gratis" to Place.free) + groups.map { (g, l) -> "$g, Pro" to l.filter { !Place.open(it) } }
-        for ((group, places) in shown) {
+        for (group in listOf("Schweiz", "Europa", "Welt", "Erfunden")) {
+            val places = Place.names.indices.filter { Place.group(it) == group }
             root.addView(title("$group (${places.size})", 15f))
             for (three in places.chunked(3)) {
                 val row = LinearLayout(this)
@@ -51,9 +47,9 @@ class PlacesActivity : Activity() {
                     val cell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
                     if (p != null) {
                         val image = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_XY; clipToOutline = true }
-                        cell.background = back(p); cell.setPadding(px(5), px(5), px(5), px(7)); val open = Place.open(p); cell.contentDescription = Place.names[p] + if (open) "" else ", nur in Pro"; cell.setOnClickListener { if (open) choose(p) else locked() }; if (!open) image.alpha = .45f
+                        cell.background = back(p); cell.setPadding(px(5), px(5), px(5), px(7)); cell.contentDescription = Place.names[p]; cell.setOnClickListener { choose(p) }
                         cell.addView(image, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(118)))
-                        cell.addView(TextView(this).apply { text = if (open) Place.names[p] else "\uD83D\uDD12 " + Place.names[p]; textSize = 11f; setTextColor(ivory); gravity = Gravity.CENTER; minLines = 2; maxLines = 3; setPadding(0, px(5), 0, 0) })
+                        cell.addView(TextView(this).apply { text = Place.names[p]; textSize = 11f; setTextColor(ivory); gravity = Gravity.CENTER; minLines = 2; maxLines = 3; setPadding(0, px(5), 0, 0) })
                         pictures += p to image
                     }
                     row.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { setMargins(px(3), px(3), px(3), px(3)) })

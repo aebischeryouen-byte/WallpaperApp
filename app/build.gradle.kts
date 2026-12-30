@@ -18,15 +18,6 @@ android {
         versionName = "0.1.$buildNumber"
     }
 
-    buildFeatures { buildConfig = true }
-
-    // Two apps from one code: Pro with all places, Free with a choice of them. They can be installed side by side.
-    flavorDimensions += "edition"
-    productFlavors {
-        create("pro") { dimension = "edition"; buildConfigField("boolean", "FREE", "false") }
-        create("free") { dimension = "edition"; applicationIdSuffix = ".free"; buildConfigField("boolean", "FREE", "true") }
-    }
-
     // One fixed key, so every new APK installs over the old one.
     signingConfigs {
         create("shared") {

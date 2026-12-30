@@ -22,18 +22,14 @@ jobs:
           gradle-version: "8.11.1"
       - name: Build
         # the runner already has the Android SDK (ANDROID_HOME)
-        run: gradle assembleProRelease assembleFreeRelease --no-daemon
+        run: gradle assembleRelease --no-daemon
       - name: Rename
-        run: |
-          cp app/build/outputs/apk/pro/release/app-pro-release.apk PixelPanorama-Pro.apk
-          cp app/build/outputs/apk/free/release/app-free-release.apk PixelPanorama-Free.apk
+        run: cp app/build/outputs/apk/release/app-release.apk PixelPanorama.apk
       - name: Publish to the release "latest"
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
           name: Neueste Version
-          body: "Build ${{ github.run_number }}. Auf dem Handy eine der beiden APK antippen und installieren."
-          files: |
-            PixelPanorama-Pro.apk
-            PixelPanorama-Free.apk
+          body: "Build ${{ github.run_number }}. Auf dem Handy PixelPanorama.apk antippen und installieren."
+          files: PixelPanorama.apk
           make_latest: true

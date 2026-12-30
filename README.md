@@ -27,9 +27,8 @@ New places go to `Spots.kt` (always at the end, the position is the number that 
 Live mode animates at 15 frames per second (8 or 30 if you choose so) while the wallpaper is visible. In Battery Saver it switches to a still picture updated each minute (or choose always live or always still in the app).
 
 ## Build
-Two apps come from this code: Pro (`ch.youen.stmoritz`, all places) and Free (`ch.youen.stmoritz.free`, the places in `Place.free`, the others shown but locked).
-Every push to `main` builds `PixelPanorama-Pro.apk` and `PixelPanorama-Free.apk` with GitHub Actions and attaches them to the release "latest".
-Locally: `gradle assembleProRelease assembleFreeRelease` with the Android SDK (platform 35).
+Every push to `main` builds `PixelPanorama.apk` with GitHub Actions and attaches it to the release "latest".
+Locally: `gradle assembleRelease` with the Android SDK (platform 35).
 
 The key in `signing/` is a plain shared key so that each new APK installs over the old one. It protects nothing; do not reuse it.
 

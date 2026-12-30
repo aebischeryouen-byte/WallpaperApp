@@ -17,7 +17,7 @@ object Prefs {
     fun simDate(ctx: Context) = of(ctx).getInt("sim", 0)
 
     /** The place shown: -1 the nearest to the phone, else one of Place. */
-    fun place(ctx: Context) = of(ctx).getInt("place", -1).let { if (it < 0 || it >= Place.names.size || !Place.open(it)) -1 else it }
+    fun place(ctx: Context) = of(ctx).getInt("place", -1).let { if (it < 0 || it >= Place.names.size) -1 else it }
 }
 
 /** Messages inside the app process: a tap on the widget, new weather. */

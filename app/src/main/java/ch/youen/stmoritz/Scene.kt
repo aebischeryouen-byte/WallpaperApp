@@ -42,19 +42,16 @@ object Place {
     val names = listOf("St. Moritz", "Kopenhagen, Nyhavn", "Italien, Cinque Terre", "Fribourg, Altstadt", "St. Moritz vom See, realistisch", "Bergsee, erfunden") + Spots.list.map { it.name }
     const val SCHWARZSEE = 16; const val ISLAND = 33; const val LEUCHTTURM = 49
     fun south(p: Int) = (Spots.of(p)?.lat ?: 0.0) < -10
-    /** The places of the free app; the others are shown there, but locked. */
-    val free = listOf(ST_MORITZ, NYHAVN, BERGSEE, 11, 12, 27, 35, LEUCHTTURM)                 // 11 Zermatt, 12 Lucerne, 27 Paris, 35 Fuji
-    fun open(p: Int, isFree: Boolean = BuildConfig.FREE) = !isFree || p in free
     /** Under which heading the app lists a place. */
     fun group(p: Int) = when (p) { NYHAVN, RIVIERA -> "Europa"; BERGSEE -> "Erfunden"; in 0..4 -> "Schweiz"; else -> Spots.of(p)!!.group }
     fun isStMoritz(p: Int) = p == ST_MORITZ || p == ST_MORITZ_LAKE
     /** The place for where the phone is: St. Moritz at home in Switzerland, abroad the nearest one, else the coast or the harbour. */
-    fun near(lat: Double, lon: Double, isFree: Boolean = BuildConfig.FREE): Int {
+    fun near(lat: Double, lon: Double): Int {
         if (lat in 45.8..47.85 && lon in 5.9..10.55) return ST_MORITZ
         fun km(la: Double, lo: Double) = hypot((la - lat) * 111.0, (lo - lon) * 111.0 * cos(Math.toRadians(lat)))
-        val near = (listOf(Triple(NYHAVN, 55.68, 12.59), Triple(RIVIERA, 44.11, 9.73)) + Spots.list.mapIndexed { i, s -> Triple(PREIKESTOLEN + i, s.lat, s.lon) }).filter { !it.second.isNaN() && open(it.first, isFree) }.minByOrNull { km(it.second, it.third) }
+        val near = (listOf(Triple(NYHAVN, 55.68, 12.59), Triple(RIVIERA, 44.11, 9.73)) + Spots.list.mapIndexed { i, s -> Triple(PREIKESTOLEN + i, s.lat, s.lon) }).filter { !it.second.isNaN() }.minByOrNull { km(it.second, it.third) }
         if (near != null && km(near.second, near.third) < 350) return near.first
-        return when { lat > 53.5 && lon in 3.0..30.0 -> NYHAVN; lat < 45.4 && lat > 30.0 && lon in -10.0..36.0 && open(RIVIERA, isFree) -> RIVIERA; else -> ST_MORITZ }
+        return when { lat > 53.5 && lon in 3.0..30.0 -> NYHAVN; lat < 45.4 && lat > 30.0 && lon in -10.0..36.0 -> RIVIERA; else -> ST_MORITZ }
     }
 }
 

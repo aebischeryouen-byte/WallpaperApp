@@ -14,7 +14,7 @@ class RenderTest {
     }.timeInMillis
 
     private fun draw(dir: String, name: String, t: Long, hour: Double, wx: Wx, month: Int, day: Int, place: Int = Place.ST_MORITZ, ice: Double = -1.0, snowD: Double = -1.0) {
-        val w = 720; val h = 1560; val p = w / Scene.VIEW.toDouble()
+        val w = 720; val h = 1560; val p = w / Scene.view(place).toDouble()
         val rows = Math.ceil(h / p).toInt()
         val inp = SceneInput(hour, 8.2, 16.8, Astro.sun(t, lat, lon), Astro.moon(t, lat, lon), wx, month, day, 0.0, rows, t / 3_600_000L, ice, 1, false, 0, place, 2027, snowD)
         val res = Scene.build(inp)
@@ -56,5 +56,23 @@ class RenderTest {
         draw("places", "92_fribourg_schnee", at(2027, 1, 20, 12, 0), 12.0, sunny, 1, 20, Place.FRIBOURG, snowD = 0.1)
         draw("places", "93_fribourg_nacht", at(2026, 12, 20, 18, 30), 18.5, clear, 12, 20, Place.FRIBOURG)
         draw("places", "8_italien_dez_nacht", at(2026, 12, 20, 21, 0), 21.0, clear, 12, 20, Place.RIVIERA)
+    }
+
+    private fun real(name: String, t: Long, hour: Double, wx: Wx, ice: Double, snowD: Double) {
+        val c = Calendar.getInstance(TimeZone.getTimeZone("Europe/Zurich")).apply { timeInMillis = t }
+        draw("real", name, t, hour, wx, c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH), Place.ST_MORITZ_LAKE, ice, snowD)
+    }
+    @Test fun realistic() {
+        File("build/real").deleteRecursively()
+        val dull = Wx(-2.0, 3, 82, 0.0, 0.0, 8.0, 240.0, 14000.0)
+        real("1_foto_blaue_stunde", at(2026, 12, 12, 17, 12), 17.2, dull, 0.0, .4)
+        real("2_heute_mittag", at(2026, 12, 30, 12, 0), 12.0, sunny, 3.0, .48)
+        real("3_nacht_klar", at(2026, 12, 12, 21, 0), 21.0, clear, 0.0, .4)
+        real("4_morgen_alpengluehen", at(2027, 1, 20, 8, 25), 8.4, sunny, 20.0, .6)
+        real("5_sommer", at(2027, 7, 15, 11, 0), 11.0, summer, 0.0, 0.0)
+        real("6_oktober", at(2027, 10, 14, 16, 0), 16.0, warm, 0.0, 0.0)
+        real("8_heute_abend", at(2026, 12, 30, 17, 25), 17.4, clear, 12.0, .48)
+        real("9_abendrot_august", at(2027, 8, 10, 20, 35), 20.6, warm, 0.0, 0.0)
+        real("7_schneefall", at(2027, 1, 20, 14, 0), 14.0, snow, 20.0, .6)
     }
 }

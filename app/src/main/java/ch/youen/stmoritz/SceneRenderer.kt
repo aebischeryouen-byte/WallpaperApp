@@ -17,25 +17,30 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
     private var w = 0; private var h = 0
     private val exec = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
-    @Volatile private var front: Bitmap? = null
-    @Volatile private var back: Bitmap? = null
-    @Volatile private var dyn: SceneDyn? = null
+    /** A finished picture with the measures of its place: the realistic view has finer dots than the pixel places. */
+    private class Frame(val bmp: Bitmap, val dyn: SceneDyn, val size: Size)
+    @Volatile private var front: Frame? = null
+    @Volatile private var back: Frame? = null
     @Volatile private var building = false
     private var builtKey = ""
     private var builtT = 0L
-    private var fadeFrom: Bitmap? = null
+    private var fadeFrom: Bitmap? = null; private var fadeSize: Size? = null
     private var fadeStart = 0L
     private var forecast: Forecast? = null
     private var forecastLoadedAt = 0L
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    val p get() = w / Scene.VIEW.toFloat()
-    /** The scene is a little wider than the screen; the home screen pages pan across it. */
-    private val bw get() = ceil(Scene.COLS * p).toInt()
-    /** Wide or square screens show a window of the scene around the town, so the picture is never cut above the shore. */
-    private val rows get() = max(ceil(h / p).toInt(), MIN_ROWS)
-    private val bh get() = if (ceil(h / p).toInt() < MIN_ROWS) ceil(MIN_ROWS * p).toInt() else h
-    private val yShift get() = if (bh <= h) 0f else (Scene.SHORE_ROW * p - h * .66f).coerceIn(0f, (bh - h).toFloat())
+    /** p: dot pitch in px. The scene is a little wider than the screen, the home screen pages pan across it. */
+    private inner class Size(val place: Int) {
+        val p = w / Scene.view(place).toFloat()
+        val bw = ceil(Scene.cols(place) * p).toInt()
+        /** Wide or square screens show a window of the scene around the town, so the picture is never cut above the shore. */
+        private val need = ceil(h / p).toInt()
+        val rows = max(need, Scene.minRows(place))
+        val bh = if (need < Scene.minRows(place)) ceil(Scene.minRows(place) * p).toInt() else h
+        val yShift = if (bh <= h) 0f else (Scene.shoreRow(place) * p - h * .66f).coerceIn(0f, (bh - h).toFloat())
+        val shoreY = (Scene.shoreRow(place) + 1) * p
+    }
     @Volatile var xOffset = 0.5f
 
     fun setSize(width: Int, height: Int) {
@@ -45,12 +50,14 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
     }
 
     /** A tap at screen position x, y: a ripple, a falling star, or after a double tap a firework. */
-    fun tap(x: Float, y: Float, now: Long) { if (w > 0) motion.tap(x + (bw - w) * xOffset, y + yShift, now, (Scene.SHORE_ROW + 1) * p) }
+    fun tap(x: Float, y: Float, now: Long) { val z = front?.size ?: return; motion.tap(x + (z.bw - w) * xOffset, y + z.yShift, now, z.shoreY) }
 
     fun reloadForecast() { forecast = WeatherRepo.load(ctx); forecastLoadedAt = System.currentTimeMillis(); builtKey = "" }
 
     /** The place chosen in the app, or the nearest to the phone. */
     private fun place(lat: Double, lon: Double): Int = Prefs.place(ctx).let { if (it < 0) Place.near(lat, lon) else it }
+
+    private fun place(): Int { val f = forecast; val p = Prefs.of(ctx); return place(f?.lat ?: p.getFloat("loc_lat", 46.4985f).toDouble(), f?.lon ?: p.getFloat("loc_lon", 9.8384f).toDouble()) }
 
     private fun input(t: Long, cloudShift: Double, rows: Int): SceneInput {
         val f = forecast
@@ -70,12 +77,17 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
             place(lat, lon), cal.get(Calendar.YEAR), if (sim > 0) -1.0 else WeatherRepo.snowDepth(ctx, place(lat, lon)))
     }
 
-    private fun buildBitmap(inp: SceneInput, into: Bitmap?): Pair<Bitmap, SceneDyn> {
+    private fun buildBitmap(inp: SceneInput, z: Size, into: Bitmap?): Frame {
         val res = Scene.build(inp)
-        val bmp = if (into != null && into.width == bw && into.height == bh) into else Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+        val bmp = if (into != null && into.width == z.bw && into.height == z.bh) into else Bitmap.createBitmap(z.bw, z.bh, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp); c.drawColor(Color.BLACK)
-        val pp = p; val rd = pp * 0.4f
+        val pp = z.p; val rd = pp * 0.4f
         val pt = Paint(Paint.ANTI_ALIAS_FLAG)
+        if (z.place == Place.ST_MORITZ_LAKE) {
+            // between the fine dots the picture shines through softly, so it looks almost like a photo
+            val small = Bitmap.createBitmap(IntArray(res.cols * res.rows) { Px.mul(res.color[it], .74) or (0xFF shl 24) }, res.cols, res.rows, Bitmap.Config.ARGB_8888)
+            c.drawBitmap(small, null, android.graphics.RectF(0f, 0f, res.cols * z.p, res.rows * z.p), Paint(Paint.FILTER_BITMAP_FLAG))
+        }
         for (r in 0 until res.rows) for (col in 0 until res.cols) {
             val i = r * res.cols + col
             pt.color = res.color[i]
@@ -85,7 +97,7 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
             val rad = when (res.size[i]) { Scene.SIZE_BIG -> rd * 1.22f; Scene.SIZE_SMALL -> rd * 0.7f; else -> rd * tone }
             c.drawCircle(col * pp + pp / 2, r * pp + pp / 2, rad, pt)
         }
-        return bmp to res.dyn
+        return Frame(bmp, res.dyn, z)
     }
 
     /** Draws one frame. Returns true while a fade is running. */
@@ -94,26 +106,27 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
         if (forecast == null || now - forecastLoadedAt > 5 * 60_000L) reloadForecast()
         val preview = SceneBus.previewActive(now)
         val t = if (preview) SceneBus.previewAt else now
-        val rows = rows
+        val z = Size(place())
         val wind = forecast?.at(t)?.wind ?: 5.0
-        val shift = if (live) now / 1000.0 * (0.02 + wind * 0.004) else now / 60_000.0 * 0.6
-        val key = "${t / 60_000}|${shift.toInt()}|${forecast?.fetchedAt}|${Prefs.simDate(ctx)}|${Prefs.place(ctx)}|$preview|$w|$h"
+        val at = if (place() == Place.ST_MORITZ_LAKE) now - now % 12_000 else now          // the fine picture takes longer to build: at most every 12 seconds
+        val shift = if (live) at / 1000.0 * (0.02 + wind * 0.004) else now / 60_000.0 * 0.6
+        val step = if (z.place == Place.ST_MORITZ_LAKE) 2 else 1
+        val key = "${t / 60_000}|${z.place}|${(shift / step).toInt()}|${forecast?.fetchedAt}|${Prefs.simDate(ctx)}|${Prefs.place(ctx)}|$preview|$w|$h"
         if (front == null) {
-            val (b, d) = buildBitmap(input(t, shift, rows), null); front = b; dyn = d; builtKey = key; builtT = t
+            front = buildBitmap(input(t, shift, z.rows), z, null); builtKey = key; builtT = t
         } else if (key != builtKey && !building) {
             building = true
-            val jump = abs(t - builtT) > 20 * 60_000L
+            val jump = abs(t - builtT) > 20 * 60_000L || front?.size?.place != z.place
             builtT = t
-            val inp = input(t, shift, rows); val target = back
+            val inp = input(t, shift, z.rows); val target = back?.bmp
             builtKey = key
             exec.execute {
-                val made = runCatching { buildBitmap(inp, target) }.getOrNull()
+                val made = runCatching { buildBitmap(inp, z, target) }.getOrNull()
                 if (made == null) { main.post { building = false }; return@execute }     // keep the last picture
-                val (b, d) = made
                 main.post {
                     synchronized(this) {
-                        if (live && jump) { fadeFrom = front?.copy(Bitmap.Config.ARGB_8888, false); fadeStart = System.currentTimeMillis() }
-                        back = front; front = b; dyn = d
+                        if (live && jump) { fadeFrom = front?.bmp?.copy(Bitmap.Config.ARGB_8888, false); fadeSize = front?.size; fadeStart = System.currentTimeMillis() }
+                        back = front; front = made
                     }
                     building = false
                     onReady()
@@ -121,18 +134,20 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
             }
         }
         val f = front ?: return false
+        val off = xOffset.coerceIn(0f, 1f)
         canvas.drawColor(Color.BLACK)
-        canvas.save()
-        canvas.translate(-(bw - w) * xOffset.coerceIn(0f, 1f), -yShift)
-        canvas.drawBitmap(f, 0f, 0f, null)
+        canvas.drawBitmap(f.bmp, -(f.size.bw - w) * off, -f.size.yShift, null)
         var fading = false
-        fadeFrom?.let { old ->
+        val old = fadeFrom; val oz = fadeSize
+        if (old != null && oz != null) {
             val k = (now - fadeStart) / 700f
             if (k >= 1f || !live) { fadeFrom = null } else {
-                paint.alpha = ((1 - k) * 255).toInt(); canvas.drawBitmap(old, 0f, 0f, paint); paint.alpha = 255; fading = true
+                paint.alpha = ((1 - k) * 255).toInt().coerceIn(0, 255); canvas.drawBitmap(old, -(oz.bw - w) * off, -oz.yShift, paint); paint.alpha = 255; fading = true
             }
         }
-        dyn?.let { drawMoving(canvas, it, now, live) }
+        canvas.save()
+        canvas.translate(-(f.size.bw - w) * off, -f.size.yShift)
+        pen.c = canvas; motion.draw(pen, f.dyn, now, live, f.size.p, f.size.bw, f.size.bh)
         canvas.restore()
         if (preview) drawPreviewTag(canvas, now)
         return fading || building
@@ -147,10 +162,8 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
         override fun wash(color: Int, alpha: Int) { c!!.drawColor((color and 0xFFFFFF) or (alpha shl 24)) }
     }
 
-    private fun drawMoving(c: Canvas, d: SceneDyn, now: Long, live: Boolean) { pen.c = c; motion.draw(pen, d, now, live, p, bw, bh) }
-
     private fun drawPreviewTag(c: Canvas, now: Long) {
-        val pp = p
+        val pp = w / Scene.VIEW.toFloat()
         val left = pp * 3; val top = pp * 13; val textSize = pp * 2.6f
         val label = "VORSCHAU " + timeLabel(SceneBus.previewAt)
         paint.textSize = textSize; paint.typeface = android.graphics.Typeface.create(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD)
@@ -168,6 +181,4 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
     private fun timeLabel(t: Long): String { val c = Calendar.getInstance().apply { timeInMillis = t }; return "%d:%02d".format(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)) }
 
     fun release() { exec.shutdownNow() }
-
-    private companion object { const val MIN_ROWS = 176 }
 }

@@ -26,7 +26,7 @@ class FuzzTest {
             if (i % 4 == 0) { val s = special[r.nextInt(special.size)]; c.set(Calendar.MONTH, s / 100 - 1); c.set(Calendar.DAY_OF_MONTH, s % 100) }
             val t = c.timeInMillis; val code = codes[r.nextInt(codes.size)]; val temp = -15.0 + r.nextInt(45)
             val wx = if (i % 30 == 0) null else Wx(temp, code, r.nextInt(101), if (code >= 51) r.nextDouble() * 5 else 0.0, if (code in 71..86) r.nextDouble() * 2 else 0.0, r.nextDouble() * 60, r.nextDouble() * 360, 100.0 + r.nextInt(30000))
-            val place = i % Place.names.size; val rows = 176 + r.nextInt(90)
+            val place = i % Place.names.size; val rows = Scene.minRows(place) + r.nextInt(90)
             val inp = SceneInput(c.get(Calendar.HOUR_OF_DAY) + c.get(Calendar.MINUTE) / 60.0, 5.0 + r.nextInt(4), 16.0 + r.nextInt(6), Astro.sun(t, 46.5, 9.8), Astro.moon(t, 46.5, 9.8), wx,
                 c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH), r.nextDouble() * 900, rows, t / 3_600_000L, if (r.nextBoolean()) -1.0 else r.nextInt(60).toDouble(), c.get(Calendar.DAY_OF_WEEK),
                 r.nextInt(3) == 0, r.nextInt(6), place, 2027, if (r.nextBoolean()) -1.0 else r.nextInt(80) / 100.0)

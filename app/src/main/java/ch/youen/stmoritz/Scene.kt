@@ -33,8 +33,9 @@ internal val PATH_SUMMER = Px.hx("#6E6A5E"); internal val SUN = Px.hx("#FFD43B")
 
 /** Places the wallpaper can show. */
 object Place {
-    const val ST_MORITZ = 0; const val NYHAVN = 1; const val RIVIERA = 2; const val FRIBOURG = 3
-    val names = listOf("St. Moritz", "Kopenhagen, Nyhavn", "Italien, Cinque Terre", "Fribourg, Altstadt")
+    const val ST_MORITZ = 0; const val NYHAVN = 1; const val RIVIERA = 2; const val FRIBOURG = 3; const val ST_MORITZ_LAKE = 4
+    val names = listOf("St. Moritz", "Kopenhagen, Nyhavn", "Italien, Cinque Terre", "Fribourg, Altstadt", "St. Moritz vom See, realistisch")
+    fun isStMoritz(p: Int) = p == ST_MORITZ || p == ST_MORITZ_LAKE
     /** The place nearest to where the phone is: Denmark and the north get Nyhavn, Italy and the Mediterranean the coast. */
     fun near(lat: Double, lon: Double): Int = when {
         lat > 53.5 && lon in 3.0..20.0 -> NYHAVN
@@ -86,13 +87,22 @@ class SceneDyn(
     val moonCell: DoubleArray? = null,               // col, row of the moon when up
     val sunCell: DoubleArray? = null,                // col, row of the sun when up
     val water: Int = 0,                              // a typical water color, for wakes and splashes
+    val cols: Int = Scene.COLS,
+    val tint: DoubleArray? = null,                   // the light things that move are seen in: red, green, blue
+    val streaks: List<IntArray> = emptyList(),       // lamps standing in the water: col, first and last row below the shore, color
+    val run: List<IntArray> = emptyList(),           // the ski run from top to bottom: row, col
+    val rail: IntArray? = null,                      // the railway: row of the track, first col
+    val lane: IntArray? = null,                      // the lake road: row, last col
 )
 
 class SceneResult(val cols: Int, val rows: Int, val color: IntArray, val size: ByteArray, val dyn: SceneDyn)
 
 /** The canvas of dots a place is painted on, with the light of the hour. */
 class Grid(val inp: SceneInput) {
-    val cols = Scene.COLS; val rows = inp.visRows; val shore = Scene.SHORE_ROW
+    val view = Scene.view(inp.place); val cols = Scene.cols(inp.place); val rows = inp.visRows; val shore = Scene.shoreRow(inp.place)
+    /** How much finer the dots are than in the pixel places. */
+    val fine = view / Scene.VIEW.toDouble()
+    private val k = Scene.K * fine
     val col = IntArray(rows * cols); val kind = ByteArray(rows * cols)
     val onRun = BooleanArray(rows * cols)
     private val nz = Random(4).let { r -> DoubleArray(rows * cols) { r.nextDouble() } }
@@ -108,8 +118,10 @@ class Grid(val inp: SceneInput) {
     }
     fun put(r: Int, c: Int, v: Int, k: Byte = LAND) { if (r in 0 until rows && c in 0 until cols) { col[r * cols + c] = v; kind[r * cols + c] = k; onRun[r * cols + c] = false } }
     fun get(r: Int, c: Int) = if (r in 0 until rows && c in 0 until cols) col[r * cols + c] else 0
-    fun X(xd: Double) = Scene.X(xd); fun Y(yd: Double) = Scene.Y(yd); fun X(xd: Int) = Scene.X(xd); fun Y(yd: Int) = Scene.Y(yd)
-    fun L(v: Double) = Scene.L(v); fun L(v: Int) = Scene.L(v); fun xd(c: Int) = Scene.xd(c); fun yd(r: Int) = Scene.yd(r)
+    fun X(xd: Double) = (cols / 2 + (xd - 30) * k).roundToInt(); fun Y(yd: Double) = (shore + (yd - 84) * k).roundToInt()
+    fun X(xd: Int) = X(xd.toDouble()); fun Y(yd: Int) = Y(yd.toDouble())
+    fun L(v: Double) = max(1, (v * k).roundToInt()); fun L(v: Int) = L(v.toDouble())
+    fun xd(c: Int) = (c - cols / 2) / k + 30; fun yd(r: Int) = (r - shore) / k + 84
 
     val lights = ArrayList<DoubleArray>()   // r, c, strength
     val darkWindows = ArrayList<IntArray>()
@@ -117,6 +129,9 @@ class Grid(val inp: SceneInput) {
     val treeLights = ArrayList<IntArray>()
     val flicker = ArrayList<IntArray>()
     val events = HashSet<String>()
+    // only for places that bring their own light and clouds
+    var ownLight = false; var cloudA: DoubleArray? = null; var tint: DoubleArray? = null
+    val streaks = ArrayList<IntArray>(); var run: List<IntArray> = emptyList(); var rail: IntArray? = null; var lane: IntArray? = null
 
     // light of the day
     val alt = inp.sun.alt
@@ -192,12 +207,12 @@ object Scene {
     /** Zoom: dots per design unit. The scene was drawn on a 60 wide grid. */
     const val K = 1.2
     const val SHORE_ROW = 126                 // the water's edge stays at this row
-    fun X(xd: Double) = (53 + (xd - 30) * K).roundToInt()
-    fun Y(yd: Double) = (SHORE_ROW + (yd - 84) * K).roundToInt()
-    fun X(xd: Int) = X(xd.toDouble()); fun Y(yd: Int) = Y(yd.toDouble())
-    fun L(v: Double) = max(1, (v * K).roundToInt()); fun L(v: Int) = L(v.toDouble())
-    fun xd(c: Int) = (c - 53) / K + 30
-    fun yd(r: Int) = (r - SHORE_ROW) / K + 84
+    /** The realistic view has finer dots. */
+    fun view(place: Int) = if (place == Place.ST_MORITZ_LAKE) 180 else VIEW
+    fun cols(place: Int) = if (place == Place.ST_MORITZ_LAKE) 200 else COLS
+    fun shoreRow(place: Int) = if (place == Place.ST_MORITZ_LAKE) 248 else SHORE_ROW
+    /** At least so many rows are painted, also on wide screens. */
+    fun minRows(place: Int) = if (place == Place.ST_MORITZ_LAKE) 330 else 176
 
     const val SIZE_NORMAL: Byte = 0; const val SIZE_BIG: Byte = 1; const val SIZE_SMALL: Byte = 2
 
@@ -232,7 +247,7 @@ object Scene {
             val md = inp.month * 100 + inp.day
             // the season of the place
             when (inp.place) {
-                Place.ST_MORITZ -> {
+                Place.ST_MORITZ, Place.ST_MORITZ_LAKE -> {
                     val (s, t, lake0) = season(inp.month, inp.day)
                     tree = t
                     // real snow depth wins; without it the meteorological winter (December to February) is white
@@ -266,7 +281,7 @@ object Scene {
             }
             val weekend = inp.sim || inp.weekday == 1 || inp.weekday == 7
             val daytime = inp.sim || (h in 9.5..16.5)
-            if (inp.place == Place.ST_MORITZ) {
+            if (Place.isStMoritz(inp.place)) {
                 val ice = inp.iceCm
                 val horses = inp.month == 2 && weekend && solid && daytime && (ice < 0 || ice >= 27)
                 val marathon = inp.month == 3 && inp.day in 8..14 && (inp.sim || inp.weekday == 1) && solid && (inp.sim || h in 8.0..14.0)
@@ -275,7 +290,7 @@ object Scene {
                 if (solid && !cars && !horses && daytime) { events += "skaters"; events += "skiers" }
                 if (lakeState == 0 && inp.month in 6..9 && (inp.wx?.code ?: 0) < 95 && (inp.sim || (h in 11.0..18.5 && (inp.wx?.wind ?: 0.0) >= 8))) events += "boats"
                 if ((md == 1231 && h >= 23.9) || (md == 101 && h < 0.7) || (md == 801 && h in 21.5..23.5) || (inp.sim && (md == 1231 || md == 801))) events += "fireworks"
-                if (inp.month == 12 && inp.day in 6..23) events += "sledge"
+                if (inp.month == 12 && inp.day in 6..23 && inp.place == Place.ST_MORITZ) events += "sledge"
             } else {
                 if ((md == 1231 && h >= 23.9) || (md == 101 && h < 0.7) || (inp.sim && md == 1231)) events += "fireworks"
             }
@@ -316,11 +331,16 @@ object Scene {
                 Place.NYHAVN -> nyhavn()
                 Place.FRIBOURG -> fribourg()
                 Place.RIVIERA -> riviera()
+                Place.ST_MORITZ_LAKE -> {
+                    floodOn = snowAmt > 0 && alt < -1 && h >= 12 && h < 22.5
+                    track = doubleArrayOf(cols / 2.0, shore + 34.0, 60.0, 15.0)
+                    LakeView(this).paint()
+                }
                 else -> stMoritz()
             }
-            val hillFog = cover > .85
+            val hillFog = cover > .85 && !ownLight
             if (hillFog || (inp.wx != null && (inp.wx.code == 45 || inp.wx.code == 48))) events += "mist"
-            water()
+            if (!ownLight) water()
             when (inp.place) {
                 Place.NYHAVN -> nyhavnWater()
                 Place.FRIBOURG -> fribourgWater()
@@ -377,8 +397,8 @@ object Scene {
         }
     }
 
-    /** Glow around lights, the hour's light, the moon on the water, then the sky with clouds, stars, sun and moon. */
-    private fun Grid.finish(hillFog: Boolean): SceneResult {
+    /** Glow around lights, the hour's light, the moon on the water. */
+    private fun Grid.bakeLight() {
         for (l in lights) {
             val r = l[0].toInt(); val c = l[1].toInt()
             for (dr in -3..3) for (dc in -3..3) {
@@ -402,20 +422,25 @@ object Scene {
         for (i in col.indices) if (kind[i] == LAND || kind[i] == WATER) col[i] = Px.mul(col[i], dim)
         if (floodOn) for (i in col.indices) if (onRun[i]) col[i] = Px.mix(col[i], FLOOD, .45)
         if (night && inp.moon.alt > 0 && lakeState < 2) {
-            val mc = ((inp.moon.az - 100) / 160 * VIEW + (COLS - VIEW) / 2).roundToInt()
+            val mc = ((inp.moon.az - 100) / 160 * view + (cols - view) / 2).roundToInt()
             for (r in shore + 1 until min(rows, shore + 40)) for (dc in -1..1) {
                 val c = mc + dc + ((r * 7) % 3 - 1); if (c !in 0 until cols || (r + c) % 2 == 0) continue
                 val i = r * cols + c; if (kind[i] != WATER) continue
                 col[i] = Px.mix(col[i], IVORY, .35 * (1 - (r - shore) / 40.0) * (if (dc == 0) 1.0 else .5))
             }
         }
+    }
+
+    /** Glow around lights, the hour's light, the moon on the water, then the sky with clouds, stars, sun and moon. */
+    private fun Grid.finish(hillFog: Boolean): SceneResult {
+        if (!ownLight) bakeLight()
 
         val vc = IntArray(rows * cols); val vsz = ByteArray(rows * cols)
         val wx = inp.wx
         val rainy = wx != null && (wx.precip > 0.1 || wx.code >= 51)
         val cloudCol = Px.mix(Px.mix(Px.hx("#1E2A24"), if (rainy) Px.hx("#7C8780") else Px.hx("#E4E8E2"), dayness), Px.hx("#8A6A54"), dusk * .5)
         val field = DoubleArray(rows * cols)
-        val cr = Random(inp.cloudSeed); val puffs = (1 + cover * 22).toInt()
+        val cr = Random(inp.cloudSeed); val puffs = if (cloudA != null) 0 else (1 + cover * 22).toInt()
         val span = cols + 30
         val cloudBottom = Y(56)
         repeat(puffs) {
@@ -433,17 +458,20 @@ object Scene {
         }
         val fog = wx != null && (wx.code == 45 || wx.code == 48 || wx.vis < 1000)
         val fogCol = Px.mix(Px.hx("#2A3238"), Px.hx("#8A9692"), dayness)
-        val fogMid = Y(48); val fogHalf = L(18).toDouble()
+        val fogMid = if (ownLight) shore - 62 else Y(48); val fogHalf = if (ownLight) 82.0 else L(18).toDouble()
         val sr = Random(2)
-        val starP = if (dayness < 0.3 && cover < 0.85) .018 * (1 - dayness / 0.3) else 0.0
+        val starP = if (dayness < 0.3 && cover < 0.85) (if (ownLight) .006 * smooth(-7.0, -13.0, alt) else .018) * (1 - dayness / 0.3) else 0.0
         val horizonRow = Y(58); val topRow = 6
-        fun skyPos(az: Double, a: Double) = doubleArrayOf((az - 100) / 160 * VIEW + (COLS - VIEW) / 2, horizonRow - a / 55 * (horizonRow - topRow))
+        // the realistic view looks to the north north west over 46 degrees, as in nature: the sun and the moon are behind you
+        fun skyPos(az: Double, a: Double) = if (ownLight) doubleArrayOf((az - 336) / 46 * view + cols / 2.0, shore - a / 46 * view) else doubleArrayOf((az - 100) / 160 * view + (cols - view) / 2, horizonRow - a / 55 * (horizonRow - topRow))
         val sp = skyPos(inp.sun.az, alt); val mp = skyPos(inp.moon.az, inp.moon.alt)
-        val r0d = 3.9
+        val r0d = if (ownLight) 3.0 else 3.9
         val veil = .92 * smooth(.75, 1.0, cover)          // an overcast sky hides the sun and the moon
         val rainbow = wx != null && alt in 4.0..40.0 && cover < .8 && (wx.precip > 0.1 || wx.code in 51..67 || wx.code in 80..82) && wx.temp > 1
         if (rainbow) events += "rainbow"
-        val rbX = COLS - sp[0]; val rbY = horizonRow + 6.0; val rbR = 30.0
+        val far = view / 46.0                                 // dots per degree in the realistic view
+        val rbX = if (ownLight) skyPos((inp.sun.az + 180) % 360, 0.0)[0] else cols - sp[0]; val rbY = if (ownLight) shore + alt * far else horizonRow + 6.0; val rbR = if (ownLight) 40 * far else 30.0
+        val clouds = cloudA
         for (r in 0 until rows) for (c in 0 until cols) {
             val i = r * cols + c
             var v = col[i]; var sz = SIZE_NORMAL
@@ -451,7 +479,7 @@ object Scene {
             if (kind[i] == SKY) {
                 val twinkle = sr.nextDouble(); val tw2 = sr.nextDouble()
                 v = Px.mul(v, 1 - .22 * (1 - r.toDouble() / shore).coerceIn(0.0, 1.0).pow(2))
-                if (twinkle < starP) { v = Px.mix(v, IVORY, .3 + tw2 * .6); sz = SIZE_SMALL }
+                if (twinkle < starP * (1 - (clouds?.get(i) ?: 0.0))) { v = Px.mix(v, IVORY, .3 + tw2 * .6); sz = SIZE_SMALL }
                 if (alt > -2) {
                     val ds = hypot(c - sp[0], r - sp[1])
                     if (ds < r0d) { v = Px.mix(SUN, v, veil); if (veil < .5) sz = SIZE_BIG } else if (ds < 9.0) v = Px.mix(v, BRASS, (9.0 - ds) / 9.0 * .5 * (1 - cover * .7))
@@ -489,6 +517,7 @@ object Scene {
         return SceneResult(cols, rows, vc, vsz, SceneDyn(night, dayness, treeLights, antenna.filter { it[0] in 0 until rows }, cars, track, precip, amount, windX,
             wx != null && wx.code >= 95, iceMid, shore, cover, darkWindows,
             chimneys, gondola, events, lakeState, wx?.temp ?: 0.0, inp.place, road, beacon, flicker, laneTop, laneBottom,
-            if (inp.moon.alt > 0 && cover < .8) mp else null, if (alt > 1 && cover < .7) sp else null, waterMid))
+            if (inp.moon.alt > 0 && cover < .8 && !ownLight) mp else null, if (alt > 1 && cover < .7 && !ownLight) sp else null, waterMid,
+            cols, tint, streaks, run, rail, lane))
     }
 }

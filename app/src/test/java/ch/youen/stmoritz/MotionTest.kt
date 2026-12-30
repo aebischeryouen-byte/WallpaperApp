@@ -9,8 +9,9 @@ import java.util.TimeZone
 class MotionTest {
     private val lat = 46.4985; private val lon = 9.8384
     private val W = 720; private val H = 1560
-    private val p = (W / Scene.VIEW.toDouble()).toFloat()
-    private val bw = Math.ceil(Scene.COLS * p.toDouble()).toInt()
+    private var place = 0
+    private val p get() = (W / Scene.view(place).toDouble()).toFloat()
+    private val bw get() = Math.ceil(Scene.cols(place) * p.toDouble()).toInt()
 
     private fun at(y: Int, m: Int, d: Int, h: Int, min: Int): Long = Calendar.getInstance(TimeZone.getTimeZone("Europe/Zurich")).apply { clear(); set(y, m - 1, d, h, min) }.timeInMillis
 
@@ -37,6 +38,7 @@ class MotionTest {
 
     /** Draws frames at the given times; warms up 3 s before the first so smoke and fireworks are under way. */
     private fun frames(name: String, inp: SceneInput, times: List<Long>, flash: Long = -1, rare: List<Long>? = null) {
+        place = inp.place
         val (img, d) = base(inp)
         val m = Motion(); m.forceFlashAt = flash
         var t = times.first() - 3000
@@ -49,10 +51,11 @@ class MotionTest {
         }
     }
 
-    private fun inp(t: Long, wx: Wx, m: Int, d: Int, place: Int = 0, sim: Boolean = true, storm: Int = 0, snowD: Double = -1.0): SceneInput {
+    private fun inp(t: Long, wx: Wx, m: Int, d: Int, place: Int = 0, sim: Boolean = true, storm: Int = 0, snowD: Double = -1.0, ice: Double = -1.0): SceneInput {
+        this.place = place
         val c = Calendar.getInstance(TimeZone.getTimeZone("Europe/Zurich")).apply { timeInMillis = t }
         val hour = c.get(Calendar.HOUR_OF_DAY) + c.get(Calendar.MINUTE) / 60.0
-        return SceneInput(hour, 8.0, 16.9, Astro.sun(t, lat, lon), Astro.moon(t, lat, lon), wx, m, d, 0.0, Math.ceil(H / p.toDouble()).toInt(), t / 3_600_000L, -1.0, 1, sim, storm, place, 2027, snowD)
+        return SceneInput(hour, 8.0, 16.9, Astro.sun(t, lat, lon), Astro.moon(t, lat, lon), wx, m, d, 0.0, Math.ceil(H / p.toDouble()).toInt(), t / 3_600_000L, ice, 1, sim, storm, place, 2027, snowD)
     }
     /** n frames from offset a, one every step ms, within the cycle that starts after t. */
     private fun span(t: Long, cycle: Long, a: Long, step: Long, n: Int) = List(n) { t / cycle * cycle + cycle + a + it * step }
@@ -123,5 +126,17 @@ class MotionTest {
         frames("fr_day", inp(day, summer, 7, 15, Place.FRIBOURG), span(day, 2_760_000, 1500, 2600, 5))
         frames("fr_night", inp(nt, clear, 12, 20, Place.FRIBOURG), span(nt, 2_760_000, 2500, 2600, 3))
         frames("fr_nick", inp(nt, clear, 12, 6, Place.FRIBOURG), span(nt, 50_000, 14_000, 2500, 4))
+    }
+
+    @Test fun realistic() {
+        val ev = at(2026, 12, 12, 17, 15); val day = at(2027, 7, 15, 13, 0); val feb = at(2027, 2, 7, 13, 0); val dull = Wx(-2.0, 3, 82, 0.0, 0.0, 8.0, 240.0, 14000.0)
+        val L = Place.ST_MORITZ_LAKE
+        frames("re_train", inp(ev, dull, 12, 12, L, false, snowD = .4, ice = 0.0), span(ev, 96_000, 3000, 2500, 5))
+        frames("re_leave", inp(day, summer, 7, 15, L, snowD = 0.0), span(day, 96_000, 41_000, 2500, 4))
+        frames("re_lake", inp(day, summer, 7, 15, L, snowD = 0.0), List(3) { day + it * 2000L })
+        frames("re_horses", inp(feb, sunny, 2, 7, L), List(3) { feb + it * 500L })
+        frames("re_storm", inp(day, storm, 7, 15, L, false, snowD = 0.0), List(2) { day + it * 100L }, day)
+        frames("re_fire", inp(at(2026, 12, 31, 23, 59), clear, 12, 31, L), List(4) { at(2026, 12, 31, 23, 59) + it * 500L })
+        frames("re_plane", inp(ev, clear, 12, 12, L, false, snowD = .4, ice = 0.0), span(ev, 420_000, 9000, 1000, 3))
     }
 }

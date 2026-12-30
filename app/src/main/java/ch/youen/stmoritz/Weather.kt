@@ -239,7 +239,7 @@ object WeatherRepo {
     }
 
     /** Snow depth in m at a place, or -1 if not known yet. */
-    fun snowDepth(ctx: Context, place: Int): Double = Prefs.of(ctx).let { if (it.getLong("snow_at", 0) == 0L || !it.contains("snow_$place")) -1.0 else it.getFloat("snow_$place", 0f).toDouble() }
+    fun snowDepth(ctx: Context, at: Int): Double = Prefs.of(ctx).let { val place = if (at == Place.ST_MORITZ_LAKE) Place.ST_MORITZ else at; if (it.getLong("snow_at", 0) == 0L || !it.contains("snow_$place")) -1.0 else it.getFloat("snow_$place", 0f).toDouble() }
 
     /** Estimated ice in cm, or -1 if not known yet. */
     fun iceCm(ctx: Context): Double = Prefs.of(ctx).let { if (it.getLong("ice_at", 0) == 0L) -1.0 else it.getFloat("ice_cm", 0f).toDouble() }

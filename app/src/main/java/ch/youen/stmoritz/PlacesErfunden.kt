@@ -8,15 +8,17 @@ class Mondbasis(g: Grid) : Kit(g) {
         g.airless = true; dry(); g.cloudA = cloudA
         stars(shore, .03) { hx("#05070C") }
         // the earth, lit from the left
-        val r0 = 11.5; for (r in 26..52) for (c in 36..64) { val y = (r - 39) / r0; val x = (c - 50) / r0; val d = hypot(x, y); if (d > 1.12) continue
-            if (d > 1) { own(r, c, Px.mix(g.get(r, c), hx("#4A8AD8"), (1.12 - d) * 4)); continue }
-            val z = sqrt(1 - d * d); val lon = atan2(x, z) * 5 + inp.cloudShift / 14; val sea = Noise.clouds(lon * 1.1 + 9, y * 3.2, 1060); val cl = Noise.clouds(lon * 1.6 + 30, y * 6.5, 1061)
-            val v = if (cl > .58) hx("#F4F8FA") else if (abs(y) > .86) hx("#E4EEF2") else if (sea > .52) (if (abs(y) < .35) hx("#5E9A52") else hx("#A8945E")) else hx("#2F6EC0"); own(r, c, Px.mul(v, (.20 + 1.0 * (z * .5 - x * .75 - y * .2)).coerceIn(.10, 1.05))) }
+        val r0 = 23.0; for (rr in 50..106) for (cc in 72..128) { val y = (rr - 78) / r0; val x = (cc - 100) / r0; val d = hypot(x, y); if (d > 1.14) continue
+            if (d > 1) { val i = rr * hc + cc; dot(rr, cc, Px.mix(hi.col[i], hx("#5AA0E8"), (1.14 - d) * 4.2 * (.45 - x * .5).coerceIn(.05, 1.0)), 0.0, OWN); continue }
+            val z = sqrt(1 - d * d); val lon = atan2(x, z) * 3.2 + inp.cloudShift / 14; val sea = Noise.clouds(lon * .9 + 9, y * 2.4, 1060); val cl = Noise.clouds(lon * 1.5 + 30 + y * 1.4, y * 5.0, 1061); val shore0 = Scene.smooth(.50, .535, sea)
+            var v = Px.mix(hx("#1F5CB4"), if (abs(y) < .3) hx("#4E8A4A") else hx("#A08C5A"), shore0); if (abs(y) > .84) v = hx("#EEF4F6"); v = Px.mix(v, hx("#F8FBFC"), Scene.smooth(.50, .66, cl) * .92)
+            dot(rr, cc, Px.mul(v, (z * .5 - x * .80 - y * .22 + .18).coerceIn(.05, 1.08)), 0.0, OWN) }
     }
     override fun scene() {
         fun ground(o: Outline, v: Int, k: Int, to: Int = rows - 1) { for (c in 0 until cols) for (r in o.at(c).roundToInt()..to) { val q = Noise.clouds(c / 6.0, r / 3.0, k); put(r, c, Px.mul(v, .82 + .3 * q + .06 * hs(r, c, k + 1)), 0.0) } }
         ground(Outline(0, 72, 10, 66, 18, 70, 28, 74, 44, 72, 54, 65, 62, 68, 70, 70), hx("#8A8C94"), 1064); ground(Outline(0, 80, 16, 78, 40, 81, 58, 79, 70, 80), hx("#B4B6BC"), 1066)
-        fun crater(r0: Int, c0: Int, w: Int) { val h = max(1.0, w * .34); for (r in (r0 - h - 1).toInt()..(r0 + h + 1).toInt()) for (c in c0 - w - 1..c0 + w + 1) { val d = hypot((c - c0) / w.toDouble(), (r - r0) / h); if (d < 1.0) put(r, c, Px.mul(hx("#74767E"), .8 + .35 * d * (if (r > r0) 1.2 else .7))) else if (d < 1.35) put(r, c, hx("#D8DAE0")) } }
+        fun crater(r0: Int, c0: Int, w: Int) { val h = max(2.0, w * .70); for (rr in (2 * r0 - h * 1.5).toInt()..(2 * r0 + h * 1.5).toInt()) for (cc in 2 * c0 - 3 * w..2 * c0 + 3 * w) { val x = (cc - 2 * c0) / (2.0 * w); val y = (rr - 2 * r0) / h; val d = hypot(x, y) + .10 * (Noise.soft(cc / 3.0, rr / 2.0, 1068) - .5); val face = (x * .7 + y * .7)
+            if (d < 1.0) dot(rr, cc, Px.mul(hx("#8A8C94"), (.62 + .42 * face * d + .10 * d).coerceIn(.34, 1.1))) else if (d < 1.28) dot(rr, cc, Px.mul(hx("#C8CAD0"), (1.02 - .22 * face) * (1 - (d - 1) * .4))) } }
         for ((r, c, w) in listOf(Triple(92, 10, 5), Triple(97, 58, 6), Triple(112, 24, 8), Triple(122, 60, 7), Triple(134, 10, 9), Triple(104, 42, 3), Triple(130, 42, 5))) crater(r, c, w)
         // domes, tubes between them, a greenhouse, dish, landing craft
         val sh = hx("#E4E6E8"); for (c in 12..44) { put(87, c, hx("#C8CCD0")); put(86, c, hx("#E8EAEC")) }
@@ -37,12 +39,12 @@ class Marskolonie(g: Grid) : Kit(g) {
     override fun sky() {
         g.airless = true; dry(); g.cloudA = cloudA
         val t = key(alt, 18.0 to "#A8704A", 6.0 to "#9A6A50", 0.0 to "#5E4A50", -6.0 to "#1E1A24", -12.0 to "#0A080E"); val l = key(alt, 18.0 to "#E8B888", 6.0 to "#E0B090", 1.0 to "#A8B0C0", -2.0 to "#6A90B8", -7.0 to "#2A3044", -12.0 to "#140F16")
-        for (r in 0 until shore) { val band = floor((r / 80.0).coerceIn(0.0, .999).pow(1.3) * 9) / 8; for (c in 0 until cols) g.col[r * cols + c] = Px.mix(t, l, band) }
+        for (r in 0 until shore) { val band = floor((r / 80.0).coerceIn(0.0, .999).pow(1.3) * 9) / 8; for (c in 0 until cols) skyDot(r, c, Px.mix(t, l, band)) }
         for ((r, c, n) in listOf(Triple(20, 50, 1), Triple(33, 14, 0))) for (y in 0..n) for (x in 0..n + 1) own(r + y, c + x, Px.mix(hx("#D8CCC0"), l, .3 * g.dayness))
     }
     override fun scene() {
         val a = hx("#B8583A"); val b = hx("#9A4630"); val base = (.12 + dust * .6).toFloat()
-        hz = min(.9f, base + .3f); for (c in 0 until cols) for (r in Outline(0, 70, 8, 64, 16, 58, 24, 53, 32, 51, 42, 52, 50, 57, 60, 64, 70, 68).at(c).roundToInt() until 90) put(r, c, Px.mul(a, .8 + .2 * Noise.soft(c / 3.0, r / 5.0, 1080)), if (c < 36) -.6 else .7)
+        hz = min(.9f, base + .3f); val olymp = Outline(0, 70, 8, 64, 16, 58, 24, 53, 32, 51, 42, 52, 50, 57, 60, 64, 70, 68); for (cc in 0 until hc) for (rr in (olymp.at(cc / 2.0) * 2 + Noise.soft(cc / 5.0, 1.0, 1079) * 2).roundToInt() until 180) { val q = Noise.soft((cc - 72) / (1 + (rr - 100) * .02) / 5.0, rr / 16.0, 1080); dot(rr, cc, Px.mul(a, .74 + .3 * q), ((cc - 72) / 30.0).coerceIn(-.7, .7) + (q - .5) * 1.2) }
         hz = min(.8f, base + .1f); for (c in 0 until cols) { val o = if (c in 46..64) 66.0 + 2 * hs(c, 1, 1081) else 77.0; for (r in o.roundToInt() until 92) put(r, c, Px.mul(if ((r / 3) % 2 == 0) a else b, .9 + .16 * hs(r, c, 1082)), if (c > 58) .8 else -.4) }
         hz = base * .4f; land(Outline(0, 82, 24, 80, 46, 82, 70, 80), 0, cols, rows, a, hx("#C8704A"), 1084, .5, flat = 2.0)
         for (j in 0..44) { val r = 90 + (hs(j, 1, 1086) * 52).toInt(); val c = (hs(j, 2, 1086) * 70).toInt(); val w = 1 + (r - 90) / 22; for (k in 0..w) for (x in -w + k..w - k) put(r - k, c + x, Px.mul(hx("#7A3A2A"), .9 + .3 * k / (w + 1)), if (x > 0) .8 else -.5) }
@@ -87,6 +89,8 @@ class Raumstation(g: Grid) : Kit(g) {
 
 /** The future as they drew it in the seventies: round towers, a monorail, flying cars, orange and olive. */
 class RetroStadt(g: Grid) : Kit(g) {
+    override val waterTint get() = "#3E7E78"
+    override val chop get() = 0.05
     override fun scene() {
         val cream = hx("#F0E2C0"); val or = hx("#E07A2E"); val ol = hx("#8A9A4A"); val br = hx("#8A4A2A"); val te = hx("#4E9A8A")
         // a huge ringed sun behind the city
@@ -123,8 +127,8 @@ class Uhrwerk(g: Grid) : Kit(g) {
         fx("gear", 98, 14, 13, 26, 60_000, 5, a = br); fx("gear", 112, 34, 9, 18, -41_500, 4, a = cu); fx("gear", 100, 53, 12, 24, 55_000, 6, a = br2); fx("gear", 128, 18, 8, 16, 37_000, 4, a = st); fx("gear", 22, 14, 8, 16, -37_000, 4, a = br2); fx("gear", 20, 52, 10, 20, 46_000, 5, a = st)
         fx("balance", 124, 52, 12, a = br); for ((r, c) in listOf(98 to 14, 112 to 34, 100 to 53, 128 to 18)) ruby(r, c)
         // the open ring of the dial, twelve marks, twelve on top
-        for (r in 36..92) for (c in 5..65) { val d = hypot(r - 64.0, c - 35.0); if (d in 22.0..27.4) { val rim = d > 26.4 || d < 23; val k = (atan2(c - 35.0, 64.0 - r) / (2 * PI) * 12 + 12) % 12; val near = abs(k - k.roundToInt()) * 2 * PI / 12 * d
-            own(r, c, if (rim) br else if (near < (if (k.roundToInt() % 3 == 0) 1.6 else .7)) Px.mul(hx("#F6EFD8"), min(1.0, lit + .15)) else Px.mul(hx("#1E2C28"), .7 + .5 * g.dayness)) } }
+        for (rr in 72..186) for (cc in 12..130) { val d = hypot(rr - 128.5, cc - 70.5); if (d !in 43.5..55.0) continue; val rim = d > 53.4 || d < 45.1; val k = (atan2(cc - 70.5, 128.5 - rr) / (2 * PI) * 60 + 60) % 60; val n = k.roundToInt(); val near = abs(k - n) * 2 * PI / 60 * d; val big = n % 5 == 0
+            dot(rr, cc, if (rim) Px.mul(br, 1.05 - .25 * (rr + cc - 199) / 110.0) else if (if (n % 15 == 0) near < 2.6 && d < 53 else if (big) near < 1.3 else near < .5 && d > 51) Px.mul(hx("#F6EFD8"), min(1.0, lit + .15)) else Px.mul(hx("#1E2C28"), .7 + .5 * g.dayness), 0.0, OWN) }
         fx("clock", 64, 35, 23)
     }
 }
@@ -159,10 +163,12 @@ class Unterwasser(g: Grid) : Kit(g) {
 
 /** A lighthouse on its rock in a storm that never ends: swell, spray, the beam, a ship on its way home. */
 class Leuchtturm(g: Grid) : Kit(g) {
+    override val waterTint get() = "#2A4A4E"
+    override val chop get() = 0.6
     override fun scene() {
         hz = .4f; for (c in 0 until cols) for (r in Outline(0, 77, 10, 75, 22, 79, 30, 82, 70, 82).at(c).roundToInt() until shore) put(r, c, hx("#4E5E60")); hz = 0f
         // the rock
-        val o = Outline(26, 98, 30, 90, 34, 84, 38, 80, 58, 79, 62, 83, 66, 88, 70, 92); for (c in 26 until cols) for (r in o.at(c).roundToInt()..106 + (3 * sin(c / 3.0)).roundToInt()) { val q = Noise.soft(c / 2.4, (r + c * .4) / 3.0, 1140); put(r, c, Px.mul(if (r > 100) hx("#3E4242") else if (r < o.at(c) + 2 && q > .4) hx("#6E8450") else if (q > .55) hx("#8A8274") else hx("#625C54"), .9 + .2 * hs(r, c, 1141)), if (q > .5) .7 else -.4) }
+        val o = Outline(26, 98, 30, 90, 34, 84, 38, 80, 58, 79, 62, 83, 66, 88, 70, 92); for (cc in 52 until hc) for (rr in (o.at(cc / 2.0) * 2 + 2.4 * Noise.soft(cc / 3.0, 1.0, 1139)).roundToInt()..212 + (7 * Noise.soft(cc / 9.0, 2.0, 1138)).roundToInt()) { val c = cc / 2.0; val r = rr / 2.0; val q = .6 * Noise.soft((c - r * .4) / 2.4, (r + c * .4) / 4.0, 1140) + .4 * Noise.soft(c / 1.0, r / 1.8, 1142); val wet = Scene.smooth(92.0, 102.0, r + 6 * (Noise.soft(c / 3.0, 1.0, 1143) - .5)); val turf = r < o.at(c) + 2.4 && Noise.soft(c / 3.0, 2.0, 1144) > .4; dot(rr, cc, Px.mix(if (turf) hx("#6E8450") else Px.mix(hx("#544E48"), hx("#968C7C"), Scene.smooth(.34, .64, q)), hx("#33383A"), wet * .78), (c - 48) / 26 + (.5 - q) * 1.6) }
         // the tower in red and white, the lantern, the keeper's house
         for (r in 38..79) { val w = 3 + (r - 38) / 14; for (x in -w..w) put(r, 48 + x, if ((r - 38) / 8 % 2 == 0) hx("#C8342A") else hx("#F2EEE2"), if (x > w / 3) .9 else if (x < -w / 2) -.7 else 0.0) }; for ((r, x) in listOf(46 to 0, 56 to -1, 66 to 1, 74 to 0)) window(r, 48 + x)
         for (x in -5..5) { put(37, 48 + x, hx("#2E3234")); if (x % 2 == 0) put(36, 48 + x, hx("#2E3234")) }; for (r in 32..36) for (x in -2..2) put(r, 48 + x, if (abs(x) == 2) hx("#2E3234") else hx("#FFF0B0"), 0.0, if (abs(x) == 2) LAND else LIGHT); for (k in 0..3) for (x in -(3 - k)..3 - k) put(31 - k, 48 + x, hx("#A82A22")); put(27, 48, hx("#2E3234")); lamps += Lamp(34.0, 48.0, 1.2, pale, 9.0); shine += doubleArrayOf(70.0, 48.0, 1.0, pale.toDouble())

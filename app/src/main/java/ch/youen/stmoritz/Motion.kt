@@ -49,10 +49,15 @@ class Motion {
     /** One dot of the grid: clears the cell, then draws the color the way the scene does (halftone size). */
     internal fun cell(col: Int, row: Int, v: Int, alpha: Int = 255, light: Boolean = false) {
         if (behind(col, row)) return
+        if (fine) { for (y in 0..1) for (x in 0..1) small(2 * col + x, 2 * row + y, v, alpha); return }
         val x = cx(col); val y = cx(row)
         if (alpha >= 200) { if (tint == null) g.dot(x, y, rd * 1.28f, 0xFF000000.toInt()) else g.dot(x, y, rd * 1.42f, Px.mul(v, .74)) }      // covers what is behind
         g.dot(x, y, if (light) rd * 1.22f else rd * tone(v), v, alpha)
     }
+
+    private var fine = false
+    /** A dot of the fine picture: row and column count half cells. It fills its place, so nothing behind it shows. */
+    internal fun small(col: Int, row: Int, v: Int, alpha: Int) = g.dot((col + .5f) * pp / 2, (row + .5f) * pp / 2, pp * .30f, v, alpha)
 
     /** A soft light around a cell, laid over the dots of the grid so the picture stays made of dots. */
     internal fun glow(col: Int, row: Int, radius: Double, color: Int, alpha: Int) {
@@ -66,6 +71,20 @@ class Motion {
     /** Draws a sprite: rows of characters, '.' is empty; pal gives each character's color; upper case in lights is lit. */
     internal fun sprite(col: Int, row: Int, art: Array<String>, pal: Map<Char, Int>, flip: Boolean = false, alpha: Int = 255, lights: String = "", shade: Boolean = true, clip: IntRange = -50..500) {
         val w = art.maxOf { it.length }
+        if (fine) {
+            // every dot of the art becomes four; where two neighbours agree, the corner between them is rounded
+            fun at(i: Int, j: Int): Char { val ch = art.getOrNull(i)?.getOrNull(j) ?: '.'; return if (ch in pal) ch else '.' }
+            for (i in art.indices) for (j in 0 until w) {
+                val p = at(i, j); val up = at(i - 1, j); val dn = at(i + 1, j); val lf = at(i, j - 1); val rt = at(i, j + 1); val x0 = col + if (flip) w - 1 - j else j
+                if (x0 !in clip || p == '.' && up == '.' && dn == '.' && lf == '.' && rt == '.' || behind(x0, row + i)) continue
+                for (y in 0..1) for (x in 0..1) {
+                    val v = if (y == 0) up else dn; val h = if (x == 0) lf else rt; val v2 = if (y == 0) dn else up; val h2 = if (x == 0) rt else lf
+                    val ch = if (v == h && v != p && v != h2 && h != v2 && (p == '.' || v == '.' || p !in lights)) v else p; val base = pal[ch] ?: continue
+                    small(2 * x0 + if (flip) 1 - x else x, 2 * (row + i) + y, if (ch in lights || !shade) base else shaded(Px.mul(base, if (y == 0) 1.04 else .95)), alpha)
+                }
+            }
+            return
+        }
         for ((i, line) in art.withIndex()) for ((j, ch) in line.withIndex()) {
             val base = pal[ch] ?: continue
             if (col + (if (flip) w - 1 - j else j) !in clip) continue
@@ -86,7 +105,7 @@ class Motion {
 
     fun draw(pen: Pen, d: SceneDyn, now: Long, live: Boolean, p: Float, bw: Int, h: Int) {
         g = pen; pp = p; rd = p * 0.4f; dayness = d.dayness; dimF = 0.55 + 0.37 * d.dayness
-        gridCols = d.cols; u = d.cols / Scene.COLS.toDouble(); tint = d.tint; land = d.land; floats = -1
+        gridCols = d.cols; u = d.cols / Scene.COLS.toDouble(); tint = d.tint; land = d.land; floats = -1; fine = d.fine
         val dt = if (lastFrame == 0L) 0f else ((now - lastFrame).coerceIn(0, 200)) / 1000f
         lastFrame = now
         val cols = d.cols
@@ -124,7 +143,7 @@ class Motion {
             for (j in 0 until 30) for (q in 0..1) {
                 val r = Random((slot - q) * 7919 + j * 104_729L); r.nextInt()
                 val dr = (if (d.place == Place.NYHAVN) 9 else 3) + r.nextInt(if (u < 1) 40 else 52); val hw = 2 + dr / 5; val col = (s[0] + (r.nextDouble() + r.nextDouble() - 1) * hw).roundToInt()
-                if (col in 0 until cols && !isLand(col, d.shoreRow + dr)) g.dot(cx(col), cx(d.shoreRow + dr), rd * (if (q == 0) 1.05f else .7f), c(if (day) "#FFF2C8" else "#DCE4EC"), ((if (day) 210 else 130) * (1 - dr / 70.0) * (if (q == 0) 1.0 else .5)).toInt())
+                if (col in 0 until cols && !isLand(col, d.shoreRow + dr)) g.dot(cx(col), cx(d.shoreRow + dr), rd * (if (fine) .62f else 1f) * (if (q == 0) 1.05f else .7f), c(if (day) "#FFF2C8" else "#DCE4EC"), ((if (day) 210 else 130) * (1 - dr / 70.0) * (if (q == 0) 1.0 else .5)).toInt())
             }
         }
         when (d.place) {
@@ -241,7 +260,7 @@ class Motion {
         for (k in 0 until h) {
             val line = art[h - 1 - k]; val sway = (sin(now / 420.0 + k * 1.3) * (.4 + k * .12)).roundToInt()
             if ((k * 7 + now / 300) % 5 == 0L) continue
-            for ((j, ch) in line.withIndex()) { val v = pal[ch] ?: continue; val x = col + sway + if (flip) w - 1 - j else j; if (!isLand(x, foot + 1 + k)) g.dot(cx(x), cx(foot + 1 + k), rd * tone(v), shaded(v), 120 - k * 9) }
+            for ((j, ch) in line.withIndex()) { val v = pal[ch] ?: continue; val x = col + sway + if (flip) w - 1 - j else j; if (!isLand(x, foot + 1 + k)) { if (fine) for (y in 0..1) for (q in 0..1) small(2 * x + q + ((k + y + now / 260) % 3 == 0L).compareTo(false), 2 * (foot + 1 + k) + y, Px.mul(shaded(v), .84), (165 - k * 9).coerceAtLeast(40)) else g.dot(cx(x), cx(foot + 1 + k), rd * tone(v), shaded(v), 120 - k * 9) } }
         }
     }
 
@@ -459,7 +478,7 @@ class Motion {
             for ((n, st) in d.streaks.withIndex()) for (w in 0..1) {
                 val r = Random((slot - w) * 7919 + n * 104_729L); r.nextInt(); if (r.nextInt(5) > 2) continue
                 val q = r.nextDouble(); val row = d.shoreRow + st[1] + (q * (st[2] - st[1])).toInt(); val x = st[0] + r.nextInt(3) - 1
-                if (x in 0 until d.cols && !isLand(x, row)) g.dot(cx(x), cx(row), rd * (if (w == 0) 1.15f else .95f), st[3], ((if (w == 0) 170 else 85) * (1 - q)).toInt())
+                if (x in 0 until d.cols && !isLand(x, row)) g.dot(cx(x), cx(row), rd * (if (fine) .66f else 1f) * (if (w == 0) 1.15f else .95f), st[3], ((if (w == 0) 170 else 85) * (1 - q)).toInt())
             }
         }
     }

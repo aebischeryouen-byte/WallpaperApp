@@ -31,7 +31,7 @@ class MotionTest {
 
     private fun base(inp: SceneInput): Pair<String, SceneDyn> {
         val res = Scene.build(inp)
-        val sb = StringBuilder("${res.cols} ${res.rows} $p\n")
+        val sb = StringBuilder("${res.cols} ${res.rows} ${p * Scene.cols(place) / res.cols}\n")
         for (i in res.color.indices) sb.append(Integer.toHexString(res.color[i] and 0xFFFFFF)).append(':').append(res.size[i].toInt()).append(' ')
         return sb.toString() to res.dyn
     }

@@ -6,8 +6,8 @@ A live wallpaper for Android made of dots: 51 places, showing the weather where 
 St. Moritz, Copenhagen (Nyhavn), Italy (Cinque Terre) and Fribourg. Pick one in the app, or let the app take the nearest.
 A fifth one, St. Moritz seen across the lake, is painted realistically with finer dots after a photo. It is only shown when picked.
 There the Signalbahn runs by its timetable (or earlier, when a cabin is full), in real time.
-The sixth is an invented mountain lake in coarse dots. Snow and ice there follow the place where the phone is (snow depth from Open-Meteo).
-45 more are painted in the same coarse dots: Switzerland (Zermatt, Lucerne, Bern, Zurich, the Landwasser viaduct ...), Europe (Preikestolen, Tregde, Lofoten, Paris, Venice ...),
+The sixth is an invented mountain lake in medium dots. Snow and ice there follow the place where the phone is (snow depth from Open-Meteo).
+45 more are painted in the same way, with every object mirrored in the water below its own foot: Switzerland (Zermatt, Lucerne, Bern, Zurich, the Landwasser viaduct ...), Europe (Preikestolen, Tregde, Lofoten, Paris, Venice ...),
 the world (Fuji, Tokyo, New York, Sahara ...) and invented ones (moon base, inside of a watch, underwater city ...). Real places have their real snow.
 The rocket launch pad follows the next real launch (Launch Library 2 by The Space Devs) and lifts off at that time.
 

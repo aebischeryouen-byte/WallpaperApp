@@ -21,7 +21,7 @@ class Bergsee(g: Grid) : Poster(g) {
         val air = 1 - Scene.smooth(1500.0, 24000.0, vis)
         // the far range stands pale in the air
         hz = (.58 + .3 * air).toFloat()
-        for (c in 0 until cols) { val t = (far.at(c) + 1.2 * (hs(c, 1, 3) - .5)).roundToInt(); for (r in t until shore) put(r, c, if (e(r) + .1 * hs(r, c, 4) > snowLine - .08) snowC else hx("#7C8E90"), if (far.at(c - 1) > far.at(c + 1)) -1.0 else 1.0) }
+        for (cc in 0 until hc) { val c = cc / 2.0; val t = ((far.at(c) + 1.2 * (Noise.soft(c, 1.0, 3) - .5)) * 2).roundToInt(); for (rr in t until hsh) dot(rr, cc, if (e(rr / 2.0) + .1 * Noise.hash(rr, cc, 4) > snowLine - .08) snowC else Px.mul(hx("#7C8E90"), .95 + .1 * Noise.hash(rr, cc, 5)), (Noise.soft(c / 2.6, rr / 9.0, 6) - .5) * 2.4 - (far.at(c - 1) - far.at(c + 1)) * .3) }
         peak(right, 56.0, 46.0, -.12, (.26 + .36 * air).toFloat(), 40, shore)
         peak(main, 24.0, 35.0, .20, (.12 + .28 * air).toFloat(), 20, shore)
         // the hut on the shoulder of the mountain keeps a light on at night

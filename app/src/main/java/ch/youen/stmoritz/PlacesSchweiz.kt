@@ -4,30 +4,33 @@ import kotlin.math.*
 
 /** The Matterhorn over a mountain lake, dark larch barns, the Gornergrat railway along the shore. */
 class Zermatt(g: Grid) : Kit(g) {
+    override val waterTint get() = "#23465E"
     override fun scene() {
         val air = 1 - Scene.smooth(1500.0, 24000.0, vis)
         range(Outline(0, 58, 8, 54, 14, 57, 22, 60, 48, 60, 55, 54, 61, 51, 66, 55, 70, 53), 0xFF7C8E94.toInt(), .5 + .3 * air, 500)
-        // broad shoulders, then the leaning tooth with its hooked top
-        peak(Outline(2, 80, 10, 70, 18, 63, 24, 57, 28, 50, 31, 42, 33, 36, 35, 30, 36, 26, 38, 25, 39, 26, 40, 30, 42, 36, 44, 43, 47, 50, 51, 56, 57, 62, 64, 68, 70, 72), 37.0, 25.0, -.08, (.10 + .3 * air).toFloat(), 510, shore, min(snowLine, .52))
-        val l = Outline(0, 66, 10, 68, 20, 73, 30, 78, 40, 80, 50, 77, 60, 72, 70, 69)
-        hz = .06f; land(l, 0, cols, shore - 1, grass, Px.mul(grass, .82), 520)
-        wood(Outline(0, 65, 14, 69, 24, 78, 26, 99, 50, 99, 52, 76, 62, 70, 70, 67), 0, cols, 79, 524, .3)
+        // broad shoulders, then the leaning tooth with its hooked top; rock and snow, no meadow
+        peak(Outline(2, 80, 9, 72, 16, 66, 22, 61, 27, 54, 30, 45, 32, 37, 34, 31, 36, 26, 38, 25, 39, 27, 41, 33, 43, 40, 46, 48, 50, 55, 56, 61, 63, 67, 70, 71), 37.0, 25.0, -.08, (.10 + .3 * air).toFloat(), 510, shore, min(snowLine, .46), .06)
+        val turf = if (month in 7..8) hx("#8A8A50") else if (month in 9..11) hx("#9A7A44") else hx("#8A7E5A"); val stone = hx("#7E766A")
+        hz = .05f; land(Outline(0, 77, 26, 80, 44, 79, 54, 73, 62, 67, 70, 63), 20, cols, shore - 1, turf, stone, 520, .56)
+        // the flank of the Riffelhorn, steep and dark
+        hz = .02f; val horn = Outline(0, 52, 5, 54, 9, 60, 14, 66, 20, 73, 27, 80, 31, 83)
+        for (cc in 0..62) for (rr in (horn.at(cc / 2.0) * 2 + 2.4 * Noise.soft(cc / 3.0, 1.0, 521)).roundToInt() until hsh) { val c = cc / 2.0; val r0 = rr / 2.0; val q = .6 * Noise.soft((c - r0 * .5) / 2.2, r0 / 5.0, 522) + .4 * Noise.soft(c / .9, r0 / 1.6, 523); val shelf = Noise.soft(c / 3.0, r0 / 1.2, 524); dot(rr, cc, if (shelf > .68) (if (winter) snowC else turf) else if (white && q > .56) snowC else Px.mul(Px.mix(hx("#4E4A46"), hx("#8A8074"), q), .9 + .2 * fh(rr, cc, 525)), (q - .4) * 2.4) }
         hz = 0f
-        val barn = P('n' to "#7A7468", 't' to "#6A4228", 'd' to "#4A2E1E", 's' to "#A09684")
-        for ((r, c) in listOf(80 to 8, 81 to 17, 80 to 54)) art(r, c, arrayOf("..nn..", ".nnnn.", "nnnnnn", ".tottt", ".tttot", ".d..d."), barn)
-        art(81, 60, arrayOf("...nn...", "..nnnn..", ".nnnnnn.", "nnnnnnnn", ".totoot.", ".tttttt.", ".sossos."), barn)
-        // stones and flowers at the shore
-        for (c in 0 until cols) if (hs(c, 1, 530) > .5) put(shore - 1, c, if (winter) snowRoof else hx("#8C877C"))
-        for ((r0, c0, w) in listOf(Triple(118, 6, 9), Triple(124, 58, 11))) for (k in 0..3) for (c in c0 - w + k * 2..c0 + w - k) put(r0 - k, c, if (winter && k > 0) snowC else Px.mul(hx("#8C857A"), .85 + .3 * hs(c, k, 531)), if (c > c0) .7 else -.4)
-        move(Mover(arrayOf("ggggggg.ggggggg", "wowowow.wowowow", "bbbbbbb.bbbbbbH"), P('g' to "#C8C4B4", 'w' to "#F0E8D0", 'o' to (if (g.night) "#FFDC90" else "#38444A"), 'b' to "#6E4426", 'H' to "#FFF2C8"), 81, 24, 52, 9_000, pause = 34_000, lights = "oH"))
+        // boulders at the shore and in the water, cotton grass at the front
+        for (cc in 0 until hc) if (Noise.soft(cc / 3.0, 1.0, 530) > .45) for (k in 0..(3 * Noise.soft(cc / 2.0, 2.0, 531)).toInt()) dot(hsh - 1 - k, cc, if (winter && k > 0) snowC else Px.mul(hx("#8C857A"), .75 + .4 * fh(cc, k, 532)))
+        for ((r0, c0, w) in listOf(Triple(112, 57, 6), Triple(122, 7, 11), Triple(128, 60, 12), Triple(97, 26, 3))) for (cc in 2 * (c0 - w)..2 * (c0 + w)) { val u = (cc - 2 * c0) / (2.0 * w + 1); val top = (w * .95 * sqrt(max(0.0, 1 - u * u)) * (.7 + .5 * Noise.soft(cc / 4.0, r0 * 1.0, 533))).toInt(); for (k in 0..top) { val q = Noise.soft(cc / 3.0, k / 2.0, 534 + r0); dot(2 * r0 - k, cc, if (winter && k >= top - 1 - (if (white) 3 else 0)) snowC else Px.mul(hx("#948C80"), .66 + .5 * q + .1 * fh(cc, k, 535)), if (u > .2) .9 else -.6) } }
+        if (!winter && month in 6..9) for (i in 0..46) { val cc = (fh(i, 1, 536) * 44).toInt(); val rr = hr - 2 - (fh(i, 2, 536) * 22).toInt(); for (k in 0..3 + i % 3) dot(rr - k, cc, hx("#7E8A48")); if (i % 2 == 0) dot(rr - 4 - i % 3, cc, hx("#F4F0E4")) }
+        move(Mover(arrayOf("ggggggg.ggggggg", "wowowow.wowowow", "bbbbbbb.bbbbbbH"), P('g' to "#C8C4B4", 'w' to "#F0E8D0", 'o' to (if (g.night) "#FFDC90" else "#38444A"), 'b' to "#6E4426", 'H' to "#FFF2C8"), 77, 46, cols, 9_000, pause = 34_000, lights = "oH"))
         birds(42, true)
     }
 }
 
 /** The covered wooden bridge with its water tower, the old town, Mount Pilatus, a paddle steamer. */
 class Luzern(g: Grid) : Kit(g) {
+    override val waterTint get() = "#2C6470"
+    override val chop get() = 0.05
     override fun scene() {
-        range(Outline(0, 60, 6, 55, 12, 48, 16, 44, 19, 46, 22, 42, 26, 47, 31, 50, 36, 56, 46, 62, 58, 66, 70, 68), hx("#6E8288"), .42, 540)
+        range(Outline(0, 63, 6, 59, 12, 54, 17, 50, 20, 47, 22, 49, 25, 44, 27, 46, 30, 42, 32, 45, 35, 43, 38, 48, 42, 50, 46, 55, 52, 59, 60, 64, 70, 67), hx("#6E8288"), .40, 540)
         hz = .2f; land(Outline(0, 68, 14, 66, 30, 70, 50, 69, 70, 66), 0, cols, shore, hx("#5E7E50"), hx("#4A6A46"), 545); hz = 0f
         street(81, 0, 28, 7, 10, listOf("#E8D8B4", "#D8B890", "#EADFC8", "#C89A78"), listOf("#9A5238", "#8A4A34"), listOf(0, 2, 4), 550)
         street(81, 48, 69, 6, 10, listOf("#EADFC8", "#D9C49A", "#E2B8A0"), listOf("#9A5238", "#7A4A3C"), listOf(0, 2, 4), 551)
@@ -38,7 +41,7 @@ class Luzern(g: Grid) : Kit(g) {
         fun at(c: Int) = if (c < 26) 88 - c / 9 else if (c < 46) 86 else 86 - (c - 46) / 8
         val wood = hx("#7A4E32")
         for (c in 0 until cols) { val r = at(c); for (i in 0..2) put(r - 5 + i, c, if (winter) Px.mul(snowC, if (i == 2) .8 else 1.0) else Px.mul(hx("#96543A"), if (i == 2) .78 else if (c % 4 == 0) .92 else 1.04), -.2)
-            put(r - 2, c, if (c % 3 == 0) wood else hx("#2E2620")); put(r - 1, c, if (month in 5..10 && hs(c, 1, 552) > .35) (if (hs(c, 2, 552) > .4) hx("#D83A34") else hx("#E87A8A")) else wood); put(r, c, Px.mul(wood, .8)); if (c % 5 == 2) for (i in 1..2) put(r + i, c, hx("#4A3626")) }
+            put(r - 2, c, if (c % 3 == 0) wood else hx("#2E2620")); put(r - 1, c, if (month in 5..10 && hs(c, 1, 552) > .35) (if (hs(c, 2, 552) > .4) hx("#C8342E") else hx("#B8484A")) else wood); put(r, c, Px.mul(wood, .8)); if (c % 5 == 2) for (i in 1..2) put(r + i, c, hx("#4A3626")) }
         // the octagonal tower
         for (r in 66..90) for (c in 33..40) put(r, c, Px.mul(if (r < 69) hx("#8E8472") else hx("#A89C88"), .9 + .16 * hs(r, c, 553)), if (c > 37) .9 else if (c < 35) -.8 else 0.0)
         for (k in 0..9) { val w = (4.6 * (1 - k / 10.0)).roundToInt(); for (c in 36 - w..37 + w) put(65 - k, c, if (white && c < 36) Px.mul(snowC, .95) else hx("#8E4430"), if (c > 37) .8 else -.5) }
@@ -50,6 +53,8 @@ class Luzern(g: Grid) : Kit(g) {
 
 /** The old town in the bend of the turquoise Aare, the spire of the minster over red roofs, swimmers in summer. */
 class Bern(g: Grid) : Kit(g) {
+    override val waterTint get() = "#3E9A92"
+    override val chop get() = 0.12
     override fun scene() {
         range(Outline(0, 66, 12, 60, 20, 56, 28, 59, 36, 54, 44, 57, 54, 53, 62, 58, 70, 60), hx("#8CA0A4"), .62, 560)
         hz = .16f; land(Outline(0, 66, 20, 64, 44, 65, 70, 62), 0, cols, shore, hx("#5E7E50"), hx("#4C6C46"), 563); hz = 0f
@@ -75,15 +80,17 @@ class Bern(g: Grid) : Kit(g) {
 
 /** The twin towers of the Grossmünster over the Limmat, guild houses, a blue tram on the bridge. */
 class Zuerich(g: Grid) : Kit(g) {
+    override val waterTint get() = "#2E6E7C"
+    override val chop get() = 0.08
     override fun scene() {
         range(Outline(0, 64, 14, 60, 30, 64, 50, 58, 70, 62), hx("#6E8A78"), .4, 580, snow = false)
         val walls = listOf("#EADFC8", "#E2C48E", "#D8A888", "#C8D0C0", "#F0E8D8", "#D8B4A0"); val roofs = listOf("#8A4A36", "#9A5640", "#7A4436")
         hz = .1f; street(76, 0, 69, 8, 12, walls, roofs, listOf(0, 2), 582, 4, 6); hz = 0f
         // Grossmünster
-        for (c in listOf(40, 48)) { tower(80, c, 5, 24, hx("#C8BEA2"), hx("#C8BEA2"), 0, every = 5); for (j in 0..4) put(55, c + j, if (j % 2 == 0) hx("#C8BEA2") else hx("#8E8A7A")); dome(54, c + 2, 2, hx("#8A8E88")); for (i in 0..2) put(51 - i, c + 2, if (i == 2) BRASS else hx("#8A8E88")) }
+        for (c in listOf(40, 48)) { tower(80, c, 5, 24, hx("#C8BEA2"), hx("#C8BEA2"), 0, every = 5); for (j in 0..4) { put(56, c + j, if (j % 2 == 0) hx("#C8BEA2") else hx("#6E6C62")); put(55, c + j, hx("#C8BEA2")) }; dome(54, c + 2, 2, hx("#8A8E88")); for (i in 0..2) put(51 - i, c + 2, if (i == 2) BRASS else hx("#8A8E88")) }
         fill(64, 80, 45, 47, hx("#BEB498")); window(70, 46); roofRow(63, 45, 47, hx("#8A4A36"), false)
         // St. Peter with the great clock, Fraumünster with the green spire
-        tower(80, 10, 5, 20, hx("#E8E0CC"), hx("#7A4A3A"), 9, true); art(66, 10, arrayOf(".www.", "wwkww", "wwkkw", "wwwww", ".www."), P('w' to "#F6F2E2", 'k' to "#2A2A2A"))
+        tower(80, 10, 5, 20, hx("#E8E0CC"), hx("#7A4A3A"), 9, true); dial(129.0, 24.5, 4.6, hx("#F6F2E2"), BRASS, lampsOn > .3); fx("clock", 64, 12, 2)
         tower(80, 22, 4, 17, hx("#DCD2BC"), hx("#5E9A84"), 15, true)
         street(81, 0, 69, 6, 9, walls, roofs, listOf(0, 2, 4), 584, 5, 6)
         // the quay with trees and lamps, the bridge in front with the tram
@@ -115,20 +122,20 @@ class Lauterbrunnen(g: Grid) : Kit(g) {
         for ((r, c) in listOf(94 to 22, 96 to 47, 104 to 8, 107 to 54)) art(r, c, chalet, ch)
         // the brook and the path
         for (r in 96 until rows) { val m = 34 + 7 * sin((r - 96) / 13.0); val w = 1 + (r - 96) / 14; for (c in (m - w).roundToInt()..(m + w).roundToInt()) put(r, c, if (hs(r, c, 608) > .8) hx("#DCEAE6") else hx("#6E9EA0")) }
-        pine(124, 0, 16, 4, 7, 610); pine(130, 54, 69, 4, 7, 612); for ((r, c) in listOf(113 to 18, 116 to 22, 118 to 50)) if (!winter && month in 5..10) art(r, c, COW2, P('h' to "#6A4028", 'b' to "#8A5A38", 'w' to "#F2EADA", 'l' to "#5A3A24"))
+        pine(124, 0, 16, 4, 7, 610); pine(130, 54, 69, 4, 7, 612); for ((r, c) in listOf(113 to 18, 116 to 22, 118 to 50)) if (!winter && month in 5..10) small(r, c, COW, P('h' to "#6A4028", 'b' to "#8A5A38", 'w' to "#F2EADA", 'l' to "#5A3A24"))
         for ((i, p) in listOf("#E0483A", "#F2B23A", "#3E8AC8").withIndex()) move(Mover(GLIDER, P('a' to p, 'b' to p, 's' to "#8A8478", 'p' to "#2C3038"), 40 + i * 9, 4, 62, 48_000L + i * 13_000, i * 17_000L, 8_000, night = false, dry = true, climb = 10, bob = 1.5))
         posts(97, 30, 44)
     }
-    private companion object { val COW2 = arrayOf("...h", "bwbb", "l.l.") }
 }
 
 /** The lake in the Fribourg foothills under the Kaiseregg, dark firs, the inn, pedal boats. */
 class Schwarzsee(g: Grid) : Kit(g) {
+    override val waterTint get() = "#26483E"
     override val rink get() = false
     override fun scene() {
         val air = 1 - Scene.smooth(1500.0, 24000.0, vis)
-        peak(Outline(28, 78, 36, 64, 42, 56, 47, 50, 51, 47, 55, 50, 60, 49, 64, 55, 70, 60), 51.0, 47.0, .14, (.30 + .3 * air).toFloat(), 620, shore)
-        peak(Outline(0, 60, 6, 54, 12, 48, 17, 44, 20, 42, 24, 46, 29, 51, 34, 60, 40, 70, 46, 79), 20.0, 42.0, .2, (.16 + .3 * air).toFloat(), 624, shore)
+        peak(Outline(14, 79, 22, 66, 28, 58, 33, 52, 36, 48, 39, 46, 42, 47, 45, 50, 49, 51, 53, 50, 57, 52, 61, 51, 65, 53, 70, 52), 39.0, 46.0, .16, (.28 + .3 * air).toFloat(), 620, shore)
+        hz = .14f; land(Outline(0, 52, 5, 50, 10, 53, 15, 58, 20, 63, 26, 69, 34, 77, 38, 82), 0, 38, shore, grass, hx("#5E7446"), 624); wood(Outline(0, 52, 5, 50, 10, 53, 15, 58, 20, 63, 26, 69, 34, 77, 38, 99), 0, 36, 78, 625, .26, .8)
         hz = .07f; val h = Outline(0, 68, 12, 70, 24, 75, 34, 79, 44, 77, 56, 71, 70, 66); land(h, 0, cols, shore, grass, Px.mul(grass, .84), 628)
         wood(Outline(0, 66, 14, 68, 22, 76, 24, 90, 42, 90, 46, 74, 58, 69, 70, 64), 0, cols, 79, 632, .14, .75); hz = 0f
         art(81, 27, arrayOf("....nnnnn....", "..nnnnnnnnn..", ".nnnnnnnnnnn.", "nnnnnnnnnnnnn", ".tototototot.", ".ttttttttttt.", ".sosossdosos."), P('n' to "#7A4434", 't' to "#A8703E", 's' to "#EADFC8", 'd' to "#4A3222"))
@@ -144,6 +151,8 @@ class Schwarzsee(g: Grid) : Kit(g) {
 
 /** The walled little town above its lake: towers, castle, arcades, boats in the harbour, lights in January. */
 class Murten(g: Grid) : Kit(g) {
+    override val waterTint get() = "#3A6A6E"
+    override val chop get() = 0.05
     override fun scene() {
         range(Outline(0, 70, 20, 66, 44, 69, 70, 64), hx("#7E968A"), .5, 650, snow = false)
         val hill = Outline(0, 76, 10, 71, 22, 67, 48, 67, 60, 72, 70, 77); land(hill, 0, cols, shore, grass, leaf, 652)
@@ -172,7 +181,7 @@ class Gruyeres(g: Grid) : Kit(g) {
         range(Outline(0, 60, 10, 55, 18, 57, 26, 62, 70, 62), hx("#7C8E90"), .55, 670)
         peak(Outline(20, 80, 30, 66, 38, 56, 44, 49, 49, 43, 53, 41, 57, 45, 62, 48, 66, 54, 70, 57), 52.0, 41.0, .12, (.24 + .3 * air).toFloat(), 674, 90)
         val hill = Outline(0, 78, 6, 73, 12, 68, 18, 66, 34, 67, 42, 71, 50, 78, 58, 84, 70, 86)
-        land(hill, 0, cols, 100, grass, leaf, 678); wood(Outline(0, 76, 6, 74, 12, 71, 34, 71, 44, 77, 50, 84, 52, 200), 0, 50, 84, 680, .3, .45)
+        land(hill, 0, cols, 100, grass, leaf, 678); hz = .05f; wood(Outline(0, 76, 6, 74, 12, 71, 34, 71, 44, 77, 50, 84, 52, 200), 0, 50, 84, 680, .3, .45); hz = 0f
         val wall = hx("#CFC2A4"); val roof = listOf("#8E5440", "#9A5E46")
         // the castle: keep, wings, round tower
         fill(58, 68, 13, 24, wall); for (c in listOf(15, 18, 21)) { window(61, c); window(65, c) }; for (k in 0..3) roofRow(57 - k, 12 + k, 25 - k, hx(roof[0]), k == 0)
@@ -184,14 +193,16 @@ class Gruyeres(g: Grid) : Kit(g) {
         for ((r, a, b) in listOf(Triple(97, 0, 30), Triple(105, 34, 69), Triple(116, 0, 24))) for (c in a..b step 2) if (hs(c, r, 688) > .25) { put(r, c, leaf); put(r - 1, c, Px.mul(leaf, 1.1)); put(r, c + 1, Px.mul(leaf, .85)) }
         art(100, 46, arrayOf("..nnnnnnn..", ".nnnnnnnnn.", "nnnnnnnnnnn", ".tttttotot.", ".tddttsoso."), P('n' to "#8A5440", 't' to "#8E6240", 'd' to "#4A3222", 's' to "#EADFC8"))
         for ((r, c, q) in listOf(Triple(103, 6, 2), Triple(112, 60, 3), Triple(132, 4, 4), Triple(136, 64, 3))) tree(r, c, q)
-        if (!winter && month in 4..10) for ((i, p) in listOf(108 to 12, 111 to 20, 110 to 42, 118 to 34, 121 to 48, 127 to 24, 124 to 14).withIndex()) art(p.first, p.second, COW, if (i % 2 == 0) P('h' to "#2C2A28", 'b' to "#2C2A28", 'w' to "#F4F0E6", 'l' to "#3A3634") else P('h' to "#8A4A2E", 'b' to "#9A5434", 'w' to "#F4F0E6", 'l' to "#6A3A26"))
-        if (!winter) move(Mover(COW, P('h' to "#2C2A28", 'b' to "#2C2A28", 'w' to "#F4F0E6", 'l' to "#3A3634"), 131, 0, cols, 220_000, night = false, other = arrayOf("...h", "bwbw", "wbb.", ".ll.")))
+        if (!winter && month in 4..10) for ((i, p) in listOf(108 to 12, 111 to 20, 110 to 42, 118 to 34, 121 to 48, 127 to 24, 124 to 14).withIndex()) small(p.first, p.second, COW, if (i % 2 == 0) P('h' to "#2C2A28", 'b' to "#2C2A28", 'w' to "#F4F0E6", 'l' to "#3A3634") else P('h' to "#8A4A2E", 'b' to "#9A5434", 'w' to "#F4F0E6", 'l' to "#6A3A26"))
+        if (!winter) move(Mover(arrayOf("...h", "bwbw", "wbb.", "l.l."), P('h' to "#2C2A28", 'b' to "#2C2A28", 'w' to "#F4F0E6", 'l' to "#3A3634"), 131, 0, cols, 220_000, night = false, other = arrayOf("...h", "bwbw", "wbb.", ".ll.")))
         move(Mover(arrayOf("..aba..", ".aabaa.", "babbbab", "babbbab", ".aabaa.", "..aba..", "..s.s..", "...k..."), P('a' to "#C8342A", 'b' to "#F6E7BE", 's' to "#6A5A48", 'k' to "#7A4E30"), 46, 0, cols, 130_000, pause = 60_000, night = false, dry = true, bob = 2.0)); posts(71, 6, 43); birds(50, true)
     }
 }
 
 /** The vineyard terraces above Lake Geneva, a train on the shore line, the Savoy Alps across the water. */
 class Lavaux(g: Grid) : Kit(g) {
+    override val waterTint get() = "#2A6286"
+    override val chop get() = 0.08
     override fun scene() {
         val air = 1 - Scene.smooth(1500.0, 24000.0, vis)
         range(Outline(0, 66, 10, 60, 18, 55, 24, 58, 32, 50, 38, 46, 43, 51, 50, 48, 56, 55, 64, 52, 70, 57), hx("#75898E"), .40 + .3 * air, 700)
@@ -215,6 +226,8 @@ class Lavaux(g: Grid) : Kit(g) {
 
 /** The water castle on its rock at the edge of Lake Geneva, the Dents du Midi behind. */
 class Chillon(g: Grid) : Kit(g) {
+    override val waterTint get() = "#28607E"
+    override val chop get() = 0.05
     override fun scene() {
         val air = 1 - Scene.smooth(1500.0, 24000.0, vis)
         range(Outline(0, 60, 8, 63, 14, 56, 17, 50, 19, 52, 21, 46, 23, 49, 26, 44, 28, 49, 31, 47, 34, 54, 42, 64, 52, 60, 62, 50, 70, 44), hx("#74888E"), .36 + .3 * air, 720)
@@ -263,8 +276,8 @@ class Aletsch(g: Grid) : Kit(g) {
     override fun scene() {
         dry(); val air = 1 - Scene.smooth(1500.0, 24000.0, vis)
         range(Outline(0, 62, 14, 58, 22, 52, 27, 55, 33, 48, 38, 52, 44, 47, 50, 54, 58, 52, 70, 58), hx("#7E9096"), .5 + .2 * air, 760, 120)
-        peak(Outline(-1, 44, 4, 41, 8, 46, 14, 54, 20, 64, 26, 72, 32, 80), 4.0, 41.0, .3, (.22 + .3 * air).toFloat(), 764, 122, min(snowLine, .58))
-        peak(Outline(38, 80, 44, 70, 50, 60, 55, 52, 60, 45, 63, 43, 67, 48, 70, 50), 63.0, 43.0, -.3, (.20 + .3 * air).toFloat(), 768, 122, min(snowLine, .54))
+        peak(Outline(-1, 44, 4, 41, 8, 46, 14, 54, 20, 64, 26, 72, 32, 80), 4.0, 41.0, .3, (.22 + .3 * air).toFloat(), 764, 122, min(snowLine, .58), .22)
+        peak(Outline(38, 80, 44, 70, 50, 60, 55, 52, 60, 45, 63, 43, 67, 48, 70, 50), 63.0, 43.0, -.3, (.20 + .3 * air).toFloat(), 768, 122, min(snowLine, .54), .22)
         // its middle line and half width grow towards the front
         fun mid(r: Int) = 34 + 9 * sin((r - 74) / 21.0) - (r - 74) * .10
         fun half(r: Int) = 3.5 + (r - 74) * .34
@@ -287,14 +300,18 @@ class Aletsch(g: Grid) : Kit(g) {
 
 /** The largest waterfall of Europe: white water round the rock with its flag, the castle above. */
 class Rheinfall(g: Grid) : Kit(g) {
+    override val waterTint get() = "#4E9A92"
+    override val chop get() = 0.75
     override fun scene() {
         range(Outline(0, 62, 20, 59, 44, 62, 70, 58), hx("#70887C"), .45, 780, snow = false)
         hz = .08f; land(Outline(0, 60, 10, 62, 18, 65, 46, 65, 54, 58, 62, 54, 70, 52), 0, cols, 68, leaf, grass, 782); for (i in 0..15) tree(65 - (hs(i, 1, 783) * 2).toInt(), i * 3, 2)
         // the bridge of the railway above the fall
         arches(62, 0, 44, 6, { 66 }, hx("#B8AC94")); hz = 0f
         // the fall: three steps of white water between rocks
-        for (c in 0..54) for (r in 67..92) { val step = Noise.soft(c / 3.0, 1.0, 785) * 5; val ledge = abs(r - (73 + step)) < 1 || abs(r - (82 + step * .7)) < 1; val q = Noise.soft(c / 1.2, r / 5.0, 786)
-            put(r, c, if (ledge) hx("#A8C8CC") else if (q > .74) hx("#8AB0B4") else if (q < .2) hx("#BCD4D4") else hx("#EEF6F4")) }
+        for (cc in 0..109) for (rr in 134..185) { val c = cc / 2.0; val r = rr / 2.0; val step = Noise.soft(c / 4.0, 1.0, 785) * 4; val near = min(abs(r - (73 + step)), abs(r - (82 + step * .7)))
+            val thread = .6 * Noise.soft(c / .8, r / 6.0 + step, 786) + .4 * Noise.soft(c / .45, r / 2.5, 787); val v = Px.mix(hx("#7EB0AC"), hx("#F6FBFA"), Scene.smooth(.22, .62, thread + (if (near < 1.4) -.24 + near * .15 else .06)))
+            dot(rr, cc, if (near in 1.4..3.0 && thread > .4) hx("#FFFFFF") else v, (thread - .5) * .8) }
+        for (rr in 184 until min(hr, 236)) for (cc in 0..126) { val k = (rr - 184) / 52.0; if (Noise.clouds(cc / 9.0, rr / 4.0, 788) > .44 + .34 * k + (if (cc > 100) .1 else 0.0)) dot(rr, cc, Px.mul(hx("#EAF4F2"), .9 + .1 * fh(rr, cc, 789))) }
         fun rock(c0: Int, w: Int, t: Int, b: Int, k: Int) { for (r in t..b) { val hw = w * (.55 + .45 * (r - t) / (b - t).toDouble()) + Noise.soft(r / 1.5, k * 1.0, 787) * 1.6; for (c in (c0 - hw).roundToInt()..(c0 + hw).roundToInt()) put(r, c, if (r < t + 3) (if (winter) snowC else leaf) else Px.mul(hx("#7E7262"), .8 + .34 * hs(r, c, 788)), if (c > c0) .8 else -.6) } }
         rock(24, 4, 60, 91, 1); rock(38, 3, 66, 91, 2); flag(53, 24, "#D8322A", "#F4F1E6", 7); for (r in 72..90 step 2) put(r, 26, hx("#B8AE9A"))
         // the cliff with Laufen castle
@@ -303,6 +320,6 @@ class Rheinfall(g: Grid) : Kit(g) {
         for (r in 88..91) for (c in 46..56) put(r, c, hx("#A89C88")); fx("people", 88, 90, 47, 56, 6); fx("people", 70, 71, 22, 27, 3)
         if (lampsOn > .1) for ((r, c, v) in listOf(Triple(80, 12, "#9AD8FF"), Triple(80, 32, "#FFD8A0"), Triple(80, 45, "#9AD8FF"))) lamps += Lamp(r.toDouble(), c.toDouble(), .9 * lampsOn, hx(v), 13.0)
         fx("fall", 1, 68, 91, 18); fx("fall", 30, 68, 91, 5); fx("fall", 43, 68, 91, 8); fx("steam", 92, 14, 14, 0, 0, a = hx("#F4F8F6")); fx("steam", 92, 44, 12, 0, 0, a = hx("#F4F8F6"))
-        move(Mover(arrayOf("..yyyyyy..", ".powowowp.", "rrrrrrrrrr", ".rrrrrrrr."), P('y' to "#F2C83A", 'p' to "#E8E4D8", 'o' to "#3A5A7A", 'w' to "#D8A078", 'r' to "#2F6AA8"), 104, 0, cols, 70_000, floats = true, night = false)); fx("glint", 94, 112, 0, 69, 22); birds(44)
+        move(Mover(arrayOf("..yyyyyy..", ".powowowp.", "rrrrrrrrrr", ".rrrrrrrr."), P('y' to "#F2C83A", 'p' to "#E8E4D8", 'o' to "#3A5A7A", 'w' to "#D8A078", 'r' to "#2F6AA8"), 122, 0, cols, 70_000, floats = true, night = false)); fx("glint", 94, 112, 0, 69, 22); birds(44)
     }
 }

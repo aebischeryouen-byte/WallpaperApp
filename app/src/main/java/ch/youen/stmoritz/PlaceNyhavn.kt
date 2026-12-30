@@ -18,7 +18,7 @@ fun Grid.nyhavn() {
     road = shore - 3
     laneTop = shore + 12; laneBottom = shore + 22
     waterFarDay = Px.hx("#2C4A52"); waterNearDay = Px.hx("#1A3238"); waterFarNight = Px.hx("#0A141A"); waterNearNight = Px.hx("#04090C")
-    mirrorRows = 34; mirrorA = .34
+    mirrorRows = 44; mirrorA = .60
     val xmas = tree
 
     // far town behind: a low line of roofs in the haze, a big domed church and a slim spire in copper green

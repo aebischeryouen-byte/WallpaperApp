@@ -84,12 +84,12 @@ class SceneRenderer(private val ctx: Context, private val meter: SceneBus.Meter,
         val t0 = System.nanoTime(); val res = Scene.build(inp)
         val bmp = if (into != null && into.width == z.bw && into.height == z.bh) into else Bitmap.createBitmap(z.bw, z.bh, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp); c.drawColor(Color.BLACK)
-        val pp = z.p; val rd = pp * 0.4f
+        val pp = z.p * Scene.cols(z.place) / res.cols; val rd = pp * 0.4f
         val pt = Paint(Paint.ANTI_ALIAS_FLAG)
         if (z.place == Place.ST_MORITZ_LAKE || Place.isPoster(z.place)) {
-            // between the fine dots the picture shines through softly, so it looks almost like a photo; the coarse ones sit on tiles
+            // between the fine dots the picture shines through softly, so it looks almost like a photo
             val small = Bitmap.createBitmap(IntArray(res.cols * res.rows) { Px.mul(res.color[it], .74) or (0xFF shl 24) }, res.cols, res.rows, Bitmap.Config.ARGB_8888)
-            c.drawBitmap(small, null, android.graphics.RectF(0f, 0f, res.cols * z.p, res.rows * z.p), if (Place.isPoster(z.place)) null else Paint(Paint.FILTER_BITMAP_FLAG))
+            c.drawBitmap(small, null, android.graphics.RectF(0f, 0f, res.cols * pp, res.rows * pp), Paint(Paint.FILTER_BITMAP_FLAG))
         }
         for (r in 0 until res.rows) for (col in 0 until res.cols) {
             val i = r * res.cols + col
@@ -112,7 +112,7 @@ class SceneRenderer(private val ctx: Context, private val meter: SceneBus.Meter,
         val t = if (preview) SceneBus.previewAt else now
         val z = Size(place())
         val wind = forecast?.at(t)?.wind ?: 5.0
-        val at = if (place() == Place.ST_MORITZ_LAKE) now - now % 12_000 else now          // the fine picture takes longer to build: at most every 12 seconds
+        val at = if (z.place == Place.ST_MORITZ_LAKE || Place.isPoster(z.place)) now - now % 12_000 else now          // the fine pictures take longer to build: at most every 12 seconds
         val shift = if (live) at / 1000.0 * (0.02 + wind * 0.004) else now / 60_000.0 * 0.6
         val step = if (z.place == Place.ST_MORITZ_LAKE) 2 else 1
         val key = "${t / 60_000}|${z.place}|${(shift / step).toInt()}|${forecast?.fetchedAt}|${Prefs.simDate(ctx)}|${Prefs.place(ctx)}|${launchAt(z.place, now)}|$preview|$w|$h"

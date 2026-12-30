@@ -40,7 +40,7 @@ object Place {
     /** Painted in coarse dots like a poster. */
     fun isPoster(p: Int) = p >= BERGSEE
     val names = listOf("St. Moritz", "Kopenhagen, Nyhavn", "Italien, Cinque Terre", "Fribourg, Altstadt", "St. Moritz vom See, realistisch", "Bergsee, erfunden") + Spots.list.map { it.name }
-    const val ISLAND = 33; const val LEUCHTTURM = 49
+    const val SCHWARZSEE = 16; const val ISLAND = 33; const val LEUCHTTURM = 49
     fun south(p: Int) = (Spots.of(p)?.lat ?: 0.0) < -10
     /** Under which heading the app lists a place. */
     fun group(p: Int) = when (p) { NYHAVN, RIVIERA -> "Europa"; BERGSEE -> "Erfunden"; in 0..4 -> "Schweiz"; else -> Spots.of(p)!!.group }
@@ -114,13 +114,15 @@ class SceneDyn(
     val liftTimes: DoubleArray? = null,              // its departures today, in hours
     val hour: Double = 0.0,                          // local time of day of this picture
     val lane: IntArray? = null,                      // the lake road: row, last col
+    val fine: Boolean = false,                       // the picture has dots of half the size
 )
 
+/** cols may be a multiple of the columns of dyn: then the picture has finer dots than the grid things move on. */
 class SceneResult(val cols: Int, val rows: Int, val color: IntArray, val size: ByteArray, val dyn: SceneDyn)
 
 /** The canvas of dots a place is painted on, with the light of the hour. */
-class Grid(val inp: SceneInput) {
-    val view = Scene.view(inp.place); val cols = Scene.cols(inp.place); val rows = inp.visRows; val shore = Scene.shoreRow(inp.place)
+class Grid(val inp: SceneInput, val scale: Int = 1) {
+    val view = Scene.view(inp.place) * scale; val cols = Scene.cols(inp.place) * scale; val rows = inp.visRows * scale; val shore = Scene.shoreRow(inp.place) * scale
     /** How much finer the dots are than in the pixel places. */
     val fine = view / Scene.VIEW.toDouble()
     private val k = Scene.K * fine
@@ -184,7 +186,7 @@ class Grid(val inp: SceneInput) {
     // water: colors far and near by day and by night, how strongly it mirrors, how far down
     var waterFarDay = Px.hx("#24443E"); var waterNearDay = Px.hx("#14302B")
     var waterFarNight = Px.hx("#0A1418"); var waterNearNight = Px.hx("#05090B")
-    var mirrorRows = 14; var mirrorA = .22
+    var mirrorRows = 32; var mirrorA = .60
 
     /**
      * A dot of forest: green in summer; under snow as the webcam shows it, white ground with dark firs and
@@ -302,7 +304,7 @@ object Scene {
                     val sd = inp.snowDepth; val wx = inp.wx; val falls = wx != null && (wx.snow > 0 || wx.code in 71..77 || wx.code in 85..86)
                     val spot = Spots.of(inp.place)!!; val cold = spot.cold; val bare = spot.lat.isNaN() || spot.never
                     snowAmt = when { bare -> 0.0; sd >= .02 -> 1.0; sd >= .005 || sd >= 0 && falls -> .5; sd >= 0 -> 0.0; cold -> season(if (Place.south(inp.place)) (inp.month + 5) % 12 + 1 else inp.month, inp.day).first; falls -> 1.0; else -> 0.0 }
-                    laden = snowAmt >= 1.0; lakeState = 0
+                    laden = snowAmt >= 1.0; lakeState = if (inp.place == Place.SCHWARZSEE && snowAmt >= 1.0 && inp.month in 1..2) 2 else 0          // the Schwarzsee freezes in most winters
                     if ((inp.place == Place.LOFOTEN || inp.place == Place.ISLAND) && night && cover < .7 && (inp.month >= 9 || inp.month <= 3)) events += "aurora"
                     if (inp.sim) events += "demo"
                 }
@@ -374,6 +376,7 @@ object Scene {
             skyTop = Px.mix(skyTop, grey, cover * 0.55); skyLow = Px.mix(skyLow, grey, cover * 0.55)
             for (r in 0 until rows) { val v = Px.mix(skyTop, skyLow, (r.toDouble() / shore).pow(1.3)); for (c in 0 until cols) col[r * cols + c] = v }
 
+            var fineGrid: Grid? = null
             when (inp.place) {
                 Place.NYHAVN -> nyhavn()
                 Place.FRIBOURG -> fribourg()
@@ -383,8 +386,8 @@ object Scene {
                     track = doubleArrayOf(cols / 2.0, shore + 34.0, 60.0, 15.0)
                     LakeView(this).paint()
                 }
-                in Place.PREIKESTOLEN..99 -> Spots.of(inp.place)!!.make(this).paint()
-                Place.BERGSEE -> { track = doubleArrayOf(cols / 2.0, shore + 28.0, 22.0, 6.0); Bergsee(this).paint() }
+                in Place.PREIKESTOLEN..99 -> fineGrid = Spots.of(inp.place)!!.make(this).paint()
+                Place.BERGSEE -> { track = doubleArrayOf(cols / 2.0, shore + 28.0, 22.0, 6.0); fineGrid = Bergsee(this).paint() }
                 else -> stMoritz()
             }
             val hillFog = cover > .85 && !ownLight
@@ -397,10 +400,11 @@ object Scene {
                 in Place.BERGSEE..99 -> {}
                 else -> stMoritzWater()
             }
-            return finish(hillFog)
+            return fineGrid?.finish(false, g) ?: finish(hillFog, g)
         }
     }
 
+    private fun Grid.scale0() = max(1.0, L(100) / 100.0)
     /** Water from the shore down: open, with floes, or frozen; the land mirrored; reflections of the lights. */
     private fun Grid.water() {
         val lakeFar = Px.mix(waterFarNight, waterFarDay, dayness); val lakeNear = Px.mix(waterNearNight, waterNearDay, dayness)
@@ -424,15 +428,18 @@ object Scene {
                 }
             }
         }
-        // the land mirrored in still water, faint and broken by ripples
-        if (lakeState < 2) for (k in 1..L(mirrorRows)) {
-            val rs = shore - 1 - k; val rw = shore + k; if (rs < 0 || rw >= rows) break
-            val a = mirrorA * (1 - k / L(mirrorRows).toDouble())
-            for (c in 0 until cols) {
-                val cc = (c + (if ((rw * 3 + c) % 7 == 0) 1 else 0)).coerceAtMost(cols - 1)
-                if (kind[rw * cols + c] == WATER && (rw + c) % 4 != 0) col[rw * cols + c] = Px.mix(col[rw * cols + c], col[rs * cols + cc], if (kind[rs * cols + cc] == LIGHT) min(.7, a * 2) else a)
-            }
-        }
+        // the land and the sky mirrored in still water, bent by low waves that grow towards the viewer
+        if (lakeState < 2) { val n0 = L(mirrorRows); val seen = col.copyOf(); val kinds = kind.copyOf()
+            for (k in 1..n0) {
+                val rw = shore + k - 1; if (rw >= rows) break
+                val a = mirrorA * (1 - (k / n0.toDouble()).pow(1.7)); val s = scale0()
+                for (c in 0 until cols) { val i = rw * cols + c; if (kind[i] != WATER) continue
+                    val wave = (Noise.soft(c / (7.0 * s), rw / (1.8 * s), 131) - .5) * 1.4 + (Noise.soft(c / (2.4 * s), rw / 1.1, 132) - .5)
+                    val rs = (shore - k + (wave * (.6 + k * .11 / s) * s).roundToInt()).coerceIn(0, shore - 1); val cc = (c + ((Noise.soft(c / (3.0 * s) + 40, rw / 1.3, 133) - .5) * (1 + k * .08)).roundToInt()).coerceIn(0, cols - 1)
+                    val j = rs * cols + cc; val lane = 1 - .55 * smooth(.56, .76, Noise.soft(c / (12.0 * s), rw / (3.0 * s), 134))
+                    col[i] = Px.mix(col[i], Px.mul(seen[j], .9), if (kinds[j] == LIGHT) min(.8, a * 1.5) else a * lane)
+                }
+            } }
         // reflections of the lights, shimmering streaks
         val rr = Random(3)
         for (l in lights) {
@@ -482,7 +489,8 @@ object Scene {
     }
 
     /** Glow around lights, the hour's light, the moon on the water, then the sky with clouds, stars, sun and moon. */
-    private fun Grid.finish(hillFog: Boolean): SceneResult {
+    private fun Grid.finish(hillFog: Boolean, d: Grid): SceneResult {
+        val s = scale; val airless = d.airless; val events = d.events          // d: the grid things move on
         if (!ownLight) bakeLight()
 
         val real = inp.place == Place.ST_MORITZ_LAKE        // a view as in nature: the sky over a real horizon
@@ -510,18 +518,18 @@ object Scene {
         val fog = !airless && wx != null && (wx.code == 45 || wx.code == 48 || wx.vis < 1000)
         val fogCol = Px.mix(Px.hx("#2A3238"), Px.hx("#8A9692"), dayness)
         val fogMid = if (real) shore - 62 else Y(48); val fogHalf = if (real) 82.0 else L(18).toDouble()
-        val sr = Random(2)
-        val starP = if (dayness < 0.3 && cover < 0.85) (if (real) .006 * smooth(-7.0, -13.0, alt) else .018) * (1 - dayness / 0.3) else 0.0
-        val horizonRow = Y(58); val topRow = 6
+        val sr = Random(2); val sd = s.toDouble()
+        val starP = if (dayness < 0.3 && cover < 0.85) (if (real) .006 * smooth(-7.0, -13.0, alt) else .018 / (if (s > 1) 2.6 else 1.0)) * (1 - dayness / 0.3) else 0.0
+        val horizonRow = Y(58); val topRow = 6 * s
         // the realistic view looks to the north north west over 46 degrees, as in nature: the sun and the moon are behind you
         fun skyPos(az: Double, a: Double) = if (real) doubleArrayOf((az - 336) / 46 * view + cols / 2.0, shore - a / 46 * view) else doubleArrayOf((az - 100) / 160 * view + (cols - view) / 2, horizonRow - a / (if (Place.isPoster(inp.place)) 68 else 55) * (horizonRow - topRow))
         val sp = skyPos(inp.sun.az, alt); val mp = skyPos(inp.moon.az, inp.moon.alt)
-        val r0d = if (real) 3.0 else if (Place.isPoster(inp.place)) 3.6 else 3.9; val sunC = if (Place.isPoster(inp.place)) Px.mix(Px.hx("#FFE27A"), Px.hx("#FF7A3C"), smooth(12.0, 0.0, alt)) else SUN
+        val r0d = if (real) 3.0 else if (Place.isPoster(inp.place)) 3.4 * s else 3.9; val sunC = if (Place.isPoster(inp.place)) Px.mix(Px.hx("#FFF6D8"), Px.hx("#FF7A3C"), smooth(14.0, 0.0, alt)) else SUN
         val veil = .92 * smooth(.75, 1.0, cover)          // an overcast sky hides the sun and the moon
         val rainbow = !airless && wx != null && alt in 4.0..40.0 && cover < .8 && (wx.precip > 0.1 || wx.code in 51..67 || wx.code in 80..82) && wx.temp > 1
         if (rainbow) events += "rainbow"
         val far = view / 46.0                                 // dots per degree in the realistic view
-        val rbX = if (real) skyPos((inp.sun.az + 180) % 360, 0.0)[0] else cols - sp[0]; val rbY = if (real) shore + alt * far else horizonRow + 6.0; val rbR = if (real) 40 * far else 30.0 * min(1.0, fine)
+        val rbX = if (real) skyPos((inp.sun.az + 180) % 360, 0.0)[0] else cols - sp[0]; val rbY = if (real) shore + alt * far else horizonRow + 6.0 * s; val rbR = if (real) 40 * far else 30.0 * min(1.0, fine / s) * s
         val clouds = cloudA
         for (r in 0 until rows) for (c in 0 until cols) {
             val i = r * cols + c
@@ -533,7 +541,7 @@ object Scene {
                 if (twinkle < starP * (1 - (clouds?.get(i) ?: 0.0))) { v = Px.mix(v, IVORY, .3 + tw2 * .6); sz = SIZE_SMALL }
                 if (alt > -2) {
                     val ds = hypot(c - sp[0], r - sp[1])
-                    if (ds < r0d) { v = Px.mix(sunC, v, veil); if (veil < .5) sz = SIZE_BIG } else if (ds < 9.0) v = Px.mix(v, BRASS, (9.0 - ds) / 9.0 * .5 * (1 - cover * .7))
+                    if (ds < r0d) { v = Px.mix(sunC, v, veil); if (veil < .5) sz = SIZE_BIG } else if (s > 1 && ds < 34.0) v = Px.mix(v, Px.mix(Px.hx("#FFF4D4"), Px.hx("#FFB468"), smooth(14.0, 0.0, alt)), (1 - ds / 34.0).pow(2.2) * .95 * (1 - veil)) else if (s == 1 && ds < 9.0 * s) v = Px.mix(v, BRASS, (9.0 - ds / sd) / 9.0 * .5 * (1 - cover * .7))
                 }
                 if (inp.moon.alt > -2 && !airless) {
                     val dm = hypot(c - mp[0], r - mp[1])
@@ -541,12 +549,12 @@ object Scene {
                         var u = (c - mp[0]) / r0d; val w = (r - mp[1]) / r0d
                         if (!inp.moon.waxing) u = -u
                         v = if (u >= (1 - 2 * inp.moon.fraction) * sqrt(max(0.0, 1 - w * w))) IVORY else if (Place.isPoster(inp.place)) Px.mix(MOON_DARK, col[i], smooth(.1, .6, dayness)) else MOON_DARK; v = Px.mix(v, col[i], veil); if (veil < .5) sz = SIZE_BIG
-                    } else if (dm < 8.0 && dayness < .5) v = Px.mix(v, IVORY, (8.0 - dm) / 8.0 * .15)
+                    } else if (dm < 8.0 * s && dayness < .5) v = Px.mix(v, IVORY, (8.0 - dm / sd) / 8.0 * .15)
                 }
                 val f = field[i]
                 if (f > .3) { v = Px.mix(v, cloudCol, .4 + .5 * min(1.0, f)); if (sz == SIZE_SMALL) sz = SIZE_NORMAL }
                 if (rainbow) {
-                    val band = (hypot(c - rbX, r - rbY) - rbR).toInt()
+                    val band = floor((hypot(c - rbX, r - rbY) - rbR) / sd).toInt()
                     if (band in 0 until RAINBOW.size) v = Px.mix(v, RAINBOW[band], .45)
                 }
             }
@@ -565,11 +573,12 @@ object Scene {
         val amount = if (wx == null) 0.0 else max(wx.precip, wx.snow * 0.7).coerceAtLeast(if (precip > 0) 0.3 else 0.0)
         val windX = if (wx == null) 0.0 else -sin(Math.toRadians(wx.windDir)) * wx.wind
         val iceMid = Px.mix(Px.mix(Px.hx("#5E6E7C"), Px.hx("#B6C0C6"), dayness), Px.mix(Px.hx("#7C8C99"), Px.hx("#E4E9EC"), dayness), .5)
-        val waterMid = vc[min(rows - 1, shore + 20) * cols + cols / 2]
-        return SceneResult(cols, rows, vc, vsz, SceneDyn(night, dayness, treeLights, antenna.filter { it[0] in 0 until rows }, cars, track, precip, amount, windX,
-            wx != null && wx.code >= 95 && !airless, iceMid, shore, cover, darkWindows,
-            chimneys, gondola, events, if (dry) 1 else lakeState, wx?.temp ?: 0.0, inp.place, road, beacon, flicker, laneTop, laneBottom,
-            if (inp.moon.alt > 0 && cover < .8 && !real && !airless) mp else null, if (alt > 1 && cover < .7 && !real && !airless) sp else null, waterMid,
-            cols, tint, streaks, run, rail, fall, inp.launchAt, spots, movers, effects, land, flag, lift, liftTimes, inp.hour, lane))
+        val waterMid = vc[min(rows - 1, shore + 20 * s) * cols + cols / 2]
+        fun low(p: DoubleArray) = doubleArrayOf(p[0] / sd, p[1] / sd)
+        return SceneResult(cols, rows, vc, vsz, SceneDyn(night, dayness, d.treeLights, d.antenna.filter { it[0] in 0 until d.rows }, d.cars, d.track, precip, amount, windX,
+            wx != null && wx.code >= 95 && !airless, iceMid, d.shore, cover, d.darkWindows,
+            d.chimneys, d.gondola, events, if (d.dry) 1 else d.lakeState, wx?.temp ?: 0.0, inp.place, d.road, d.beacon, d.flicker, d.laneTop, d.laneBottom,
+            if (inp.moon.alt > 0 && cover < .8 && !real && !airless) low(mp) else null, if (alt > 1 && cover < .7 && !real && !airless) low(sp) else null, waterMid,
+            d.cols, d.tint, d.streaks, d.run, d.rail, d.fall, inp.launchAt, d.spots, d.movers, d.effects, d.land, d.flag, d.lift, d.liftTimes, inp.hour, d.lane, s > 1))
     }
 }

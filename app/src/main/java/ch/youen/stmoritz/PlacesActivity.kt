@@ -71,7 +71,7 @@ class PlacesActivity : Activity() {
         val file = File(cacheDir, "place_${version}_${month}_$p.png"); BitmapFactory.decodeFile(file.path)?.let { return it }
         val rows = Scene.minRows(p); val t = cal.timeInMillis
         val res = Scene.build(SceneInput(12.5, 7.0, 18.0, Astro.sun(t, 40.0, 9.0), Astro.moon(t, 46.5, 9.8).copy(alt = -20.0), Wx(8.0, 1, 26, 0.0, 0.0, 6.0, 270.0, 30000.0), month, 15, 40.0, rows, 1L, place = p, snowDepth = WeatherRepo.snowDepth(this, p, null)))
-        val shore = Scene.shoreRow(p); val w = Scene.view(p); val h = w * 118 / 100; val top = (shore - h * 62 / 100).coerceIn(0, rows - h); val left = (res.cols - w) / 2
+        val s = res.cols / Scene.cols(p); val shore = Scene.shoreRow(p) * s; val w = Scene.view(p) * s; val h = w * 118 / 100; val top = (shore - h * 62 / 100).coerceIn(0, res.rows - h); val left = (res.cols - w) / 2
         val b = Bitmap.createBitmap(IntArray(w * h) { res.color[(top + it / w) * res.cols + left + it % w] or (0xFF shl 24) }, w, h, Bitmap.Config.ARGB_8888)
         file.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
         return b

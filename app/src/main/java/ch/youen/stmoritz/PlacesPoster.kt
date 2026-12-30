@@ -4,13 +4,15 @@ import kotlin.math.*
 
 /** The flat pulpit of rock high over the Lysefjord, people on its edge, the fjord winding away between round mountains. */
 class Preikestolen(g: Grid) : Poster(g) {
+    override val waterTint get() = "#1E4A5C"
     private val farL = Outline(0, 64, 10, 61, 22, 65, 32, 70, 40, 75, 46, 80, 50, 82)
     private val farR = Outline(28, 82, 34, 76, 42, 71, 50, 66, 58, 62, 64, 63, 70, 59)
     private val back = Outline(0, 60, 14, 58, 26, 62, 36, 66, 46, 63, 56, 58, 70, 56)
     private fun bank(o: Outline, c0: Int, c1: Int, k: Int, t: Double) {
-        for (c in c0..c1) for (r in o.at(c).roundToInt() until shore) {
-            val q = Noise.clouds(c / 4.0, r / 2.2, k); val heath = if (month in 9..11) hx("#8A6E40") else if (month in 5..8) hx("#5E7A4A") else hx("#6E7050")
-            put(r, c, if (winter && (white && q < .66 || e(r) > .25)) snowC else if (q > .52) hx("#8E9292") else heath, if (q > .6) -t else t)
+        val heath = if (month in 9..11) hx("#8A6E40") else if (month in 5..8) hx("#5E7A4A") else hx("#6E7050")
+        for (cc in 2 * c0..2 * c1 + 1) for (rr in (o.at(cc / 2.0) * 2 + 2 * Noise.soft(cc / 3.0, 1.0, k + 2)).roundToInt() until hsh) {
+            val c = cc / 2.0; val r = rr / 2.0; val fall = c + (if (t > 0) -.45 else .45) * (r - 60); val q = .6 * Noise.soft(fall / 3.2, r / 9.0, k) + .4 * Noise.soft(fall / 1.2, r / 4.0, k + 1); val low0 = Scene.smooth(64.0, 80.0, r) * .10
+            dot(rr, cc, if (winter && (white && q < .60 || e(r.toInt()) > .25)) snowC else Px.mix(heath, hx("#8E9292"), Scene.smooth(.38, .70, q + low0)), t + (q - .5) * 1.6)
         }
     }
     override fun scene() {
@@ -37,6 +39,8 @@ class Preikestolen(g: Grid) : Poster(g) {
 
 /** Low rocks in the sea off Norway's south coast: white houses, red boathouses, a lighthouse on the outer skerry. */
 class Tregde(g: Grid) : Poster(g) {
+    override val waterTint get() = "#2A5A72"
+    override val chop get() = 0.08
     private fun rock(base: Int, c0: Int, w: Int, h: Int, k: Int, green: Boolean) {
         for (c in c0 - w..c0 + w) {
             val u = (c - c0) / (w + .5); val top = (h * sqrt(max(0.0, 1 - u * u)) * (.75 + .4 * Noise.soft(c / 2.6, k * 1.0, 231))).roundToInt()
@@ -71,6 +75,8 @@ class Tregde(g: Grid) : Poster(g) {
 
 /** Six arches of limestone and, straight behind the last one, the hole in the rock face where the red train goes. */
 class Landwasser(g: Grid) : Kit(g) {
+    override val waterTint get() = "#6E9A92"
+    override val chop get() = 0.5
     private val deck = 66
     override fun scene() {
         range(Outline(0, 44, 9, 38, 16, 43, 24, 36, 31, 42, 40, 47, 50, 40, 70, 44), hx("#7E8A84"), .5, 240)
@@ -112,6 +118,8 @@ class Landwasser(g: Grid) : Kit(g) {
 
 /** Red fishermen's cabins on stilts under steep peaks that rise straight from the sea. */
 class Lofoten(g: Grid) : Poster(g) {
+    override val waterTint get() = "#1E5262"
+    override val chop get() = 0.05
     override fun scene() {
         val air = 1 - Scene.smooth(1500.0, 24000.0, vis)
         peak(Outline(40, 78, 48, 66, 55, 54, 60, 47, 63, 43, 66, 48, 70, 55), 63.0, 43.0, -.1, (.42 + .3 * air).toFloat(), 60, shore)
@@ -121,17 +129,18 @@ class Lofoten(g: Grid) : Poster(g) {
         for (c in 0 until cols) { val h = 1 + (2.2 * Noise.soft(c / 5.0, 3.0, 251)).toInt(); for (i in 0..h) put(shore - 1 - i, c, if (winter && i > 0) snowC else if (i == 0) hx("#6E675C") else hx("#8A9058"), .2) }
         val pal = mapOf('n' to hx("#5A6266"), 'R' to hx("#B4342A"), 'f' to hx("#F0EADC"), 'Y' to hx("#D8A440"), 'd' to hx("#F0EADC"), 'p' to hx("#4E3E32"))
         val cabin = arrayOf("...nn...", "..nnnn..", ".nnnnnn.", "nnnnnnnn", ".fRoRoRf", ".fRRRRRf", ".pppppp.", ".p..p.p."); val slim = arrayOf("..n...", ".nnn..", "nnnnn.", ".RoR..", ".RRR..", ".ppp..", ".p.p..")
-        for ((r, c) in listOf(79 to 9, 78 to 33, 79 to 56)) art(r, c, slim.take(5).toTypedArray(), if (c == 33) pal + ('R' to pal.getValue('Y')) else pal)
+        for ((r, c) in listOf(79 to 9, 78 to 32, 79 to 65)) art(r, c, arrayOf("..nn..", ".nnnn.", "nnnnnn", ".RoRo.", ".RRRR."), if (c == 32) pal + ('R' to pal.getValue('Y')) else pal)
         art(84, 0, cabin, pal); art(85, 12, cabin, pal); art(84, 22, slim, pal + ('R' to pal.getValue('Y'))); art(85, 37, cabin, pal); art(84, 47, slim, pal); art(85, 55, cabin, pal)
         // the jetty between them, lamps, a rock in front
         for (c in 28..36) put(shore + 1, c, if (winter) Px.mul(snowC, .95) else hx("#947A58")); for (c in listOf(29, 32, 35)) put(shore + 2, c, pal.getValue('p'))
         for ((r, c) in listOf(80 to 10, 80 to 29, 80 to 46, 80 to 64)) lamp(r, c, warm, .9, 4.5)
-        for ((r, c0, w) in listOf(Triple(98, 58, 8), Triple(97, 58, 5), Triple(110, 8, 9), Triple(109, 7, 6))) for (c in c0 - w..c0 + w) put(r, c, if (white && r % 2 == 1) snowC else Px.mul(hx("#7A746A"), .85 + .3 * hs(r, c, 252)))
+        for ((r0, c0, w) in listOf(Triple(98, 58, 9), Triple(111, 8, 10))) for (cc in 2 * (c0 - w)..2 * (c0 + w)) { val u = (cc - 2 * c0) / (2.0 * w + 1); val top = (w * .8 * sqrt(max(0.0, 1 - u * u)) * (.5 + .7 * Noise.soft(cc / 4.0, r0 * 1.0, 253))).toInt(); for (k in 0..top) dot(2 * r0 - k, cc, if (white && k >= top - 3) snowC else Px.mul(if (k < 2) hx("#4A4640") else hx("#857E72"), .7 + .5 * Noise.soft(cc / 3.0, k / 2.0, 254)), if (u > .2) .8 else -.5) }
     }
 }
 
 /** A launch pad by a lagoon. The rocket itself moves, so it is drawn with the moving parts. */
-class Startplatz(g: Grid) : Poster(g) {
+class Startplatz(g: Grid) : Kit(g) {
+    override val waterTint get() = "#3A6468"
     override fun scene() {
         hz = .34f; for (c in 0 until cols) for (r in 79 - (1.8 * Noise.soft(c / 4.0, 1.0, 261)).toInt() until shore) put(r, c, hx("#5E7A56"))
         hz = .10f
@@ -140,16 +149,17 @@ class Startplatz(g: Grid) : Poster(g) {
         for (r in 63..67) for (c in 3..5) put(r, c, if (r % 2 == 1) hx("#C04A38") else hx("#ECE8DC")); lamp(57, 3, RED, .4, 2.5); lamp(57, 14, RED, .4, 2.5)
         // the mound, the tower, masts against lightning
         hz = 0f
-        for (r in 76..81) for (c in 25 - (r - 76)..52 + (r - 76)) put(r, c, if (r == 76) hx("#C9C5B8") else Px.mul(hx("#A29C8C"), .9 + .16 * hs(r, c, 262)))
-        for (c in 36..42) for (r in 77..79) put(r, c, hx("#3E3C3A"))
-        for (r in 42..75) for (c in 28..32) if (c == 28 || c == 32 || (r + c) % 4 == 0 || r % 6 == 0) put(r, c, if (r % 12 < 6) hx("#B8472F") else hx("#C9CCC8"), if (c == 32) .8 else -.3)
+        for (cc in 0 until hc) for (rr in hsh - 5 - (3 * Noise.soft(cc / 7.0, 1.0, 263)).toInt() until hsh) dot(rr, cc, if (rr >= hsh - 2) Px.mul(hx("#C2B48E"), .9 + .14 * fh(rr, cc, 264)) else Px.mul(hx("#66844E"), .8 + .4 * Noise.soft(cc / 2.0, rr / 1.5, 265)))
+        for (rr in 151 until hsh - 3) { val k = rr - 151; for (cc in 50 - k * 2..105 + k * 2) dot(rr, cc, if (k < 2) hx("#D0CCBE") else Px.mul(hx("#A8A292"), .88 + .12 * Noise.soft(cc / 6.0, rr / 2.0, 262) + .05 * fh(rr, cc, 266) - (if (cc % 14 == 0) .10 else 0.0)), (cc - 78) / 60.0) }
+        for (rr in 154 until hsh - 3) for (cc in 72..85) dot(rr, cc, Px.mul(hx("#3A3836"), 1.2 - .05 * (rr - 154)))
+        for (rr in 84..151) for (cc in 56..65) { val m = rr % 12; val on = cc in 56..57 || cc in 64..65 || m < 2 || abs(cc - 56 - m * .8) < .8 || abs(65 - cc - m * .8) < .8; if (on) dot(rr, cc, if (rr % 24 < 12) hx("#B8472F") else hx("#D4D6D2"), if (cc > 62) .8 else -.3) else if ((rr + cc) % 2 == 0) dot(rr, cc, hx("#8A9496")) }
         for (r in listOf(50, 58, 66)) for (c in 33..35) put(r, c, hx("#8C9294"))
-        for (c0 in listOf(23, 55)) for (r in 38..76) put(r, c0, if (r < 41) hx("#F0EEE6") else hx("#9AA0A2"))
+        for (c0 in listOf(23, 55)) for (rr in 76..153) for (x in 0..(if (rr > 100) 1 else 0)) dot(rr, 2 * c0 + x, if (rr < 83) hx("#F0EEE6") else hx("#9AA0A2"))
         // tank and water tower
         for ((r, a, b) in listOf(Triple(64, 60, 64), Triple(65, 59, 65), Triple(66, 59, 65), Triple(67, 60, 64))) for (c in a..b) put(r, c, hx("#E4E4DC"), if (c > 62) .8 else -.3); for (r in 68..80) { put(r, 60, hx("#9AA0A2")); put(r, 64, hx("#9AA0A2")) }
         for (k in 0..6) lamp(44 + k * 5, 30, pale, .55, 3.6)
         for (c in listOf(25, 48, 52)) lamp(75, c, hx("#F4FFF0"), 1.5, 8.0)
-        for (c in listOf(18, 21, 58, 67)) { for (i in 1..4) put(80 - i, c, hx("#7A6248")); for (d in -2..2) put(if (abs(d) == 2) 77 else 76, c + d, hx("#4E7A44")) }
+        for ((c, h) in listOf(17 to 6, 20 to 5, 57 to 5, 67 to 7)) palm(shore - 2, c, h)
         g.antenna = listOf(intArrayOf(37, 23), intArrayOf(37, 55), intArrayOf(41, 30)); put(41, 30, hx("#8A2A22"))
         g.rail = null; g.road = shore - 1
     }

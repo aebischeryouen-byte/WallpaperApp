@@ -14,7 +14,7 @@ fun Grid.fribourg() {
     road = 88                                          // deck of the high bridge
     laneTop = shore + 6; laneBottom = shore + 40
     waterFarDay = Px.hx("#3C6A5E"); waterNearDay = Px.hx("#1E4440"); waterFarNight = Px.hx("#0A1816"); waterNearNight = Px.hx("#050C0C")
-    mirrorRows = 22; mirrorA = .26
+    mirrorRows = 36; mirrorA = .52
     val white = snowAmt > 0
     val meadow = Px.hx("#4E7440"); val wood = Px.hx("#2A5034")
     fun ground(r: Int, c: Int, v: Int, f: Double = .92) = if (white && (snowAmt >= 1 || m(r + 5, c) > .5)) Px.mul(SNOW, f - .06 * m(r, c + 3)) else v

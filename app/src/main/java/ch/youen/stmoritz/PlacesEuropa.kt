@@ -4,6 +4,7 @@ import kotlin.math.*
 
 /** The village on the lake at the foot of the Dachstein: a slim spire, houses stacked on the slope. */
 class Hallstatt(g: Grid) : Kit(g) {
+    override val waterTint get() = "#1F4A50"
     override fun scene() {
         val air = 1 - Scene.smooth(1500.0, 24000.0, vis)
         peak(Outline(-1, 58, 6, 52, 12, 48, 17, 44, 22, 48, 28, 54, 34, 62, 42, 72, 48, 80), 17.0, 44.0, .1, (.40 + .3 * air).toFloat(), 800, shore)
@@ -21,11 +22,13 @@ class Hallstatt(g: Grid) : Kit(g) {
 
 /** White cubes and blue domes on the edge of the caldera, a ship far below. */
 class Santorini(g: Grid) : Kit(g) {
+    override val waterTint get() = "#1C5290"
+    override val chop get() = 0.25
     override fun scene() {
         range(Outline(0, 78, 14, 76, 26, 73, 36, 76, 48, 78, 58, 74, 70, 77), hx("#7A7286"), .5, 820, snow = false)
         // the cliff in bands of red, black and ash
         val e = Outline(0, 60, 10, 62, 20, 65, 30, 69, 38, 75, 44, 83, 50, 94, 55, 106, 60, 120, 66, 140, 68, 160)
-        for (c in 0 until cols) for (r in e.at(c).roundToInt() until rows) { val b = Noise.soft(c / 12.0, (r + c * .3) / 4.0, 822); put(r, c, Px.mul(if (b > .64) hx("#5E4238") else if (b < .32) hx("#C8A486") else hx("#9A6A50"), .86 + .26 * hs(r, c, 823)), if (hs(c / 2, r / 5, 824) > .5) .8 else -.2) }
+        for (c in 0 until cols) for (r in e.at(c).roundToInt() until rows) { val b = .7 * Noise.soft(c / 26.0, (r + c * .22) / 2.4, 822) + .3 * Noise.soft(c / 3.0, r / 5.0, 821); put(r, c, Px.mul(if (b > .64) hx("#5E4238") else if (b < .32) hx("#C8A486") else hx("#9A6A50"), .86 + .26 * hs(r, c, 823)), if (hs(c / 2, r / 5, 824) > .5) .8 else -.2) }
         // the village: cubes, vaults, domes, stairs
         val wh = hx("#F6F2E8"); val sh = hx("#D4DCE4"); val blue = hx("#2F6AB4")
         for ((i, p) in listOf(66 to 0, 68 to 7, 70 to 14, 73 to 21, 78 to 28, 74 to 3, 77 to 10, 80 to 17, 85 to 24, 91 to 31, 84 to 1, 88 to 8, 91 to 15, 97 to 22, 104 to 29, 97 to 3, 101 to 10, 108 to 17).withIndex()) {
@@ -45,6 +48,8 @@ class Santorini(g: Grid) : Kit(g) {
 
 /** The lagoon city: the great dome at the mouth of the canal, palaces, striped poles, gondolas. */
 class Venedig(g: Grid) : Kit(g) {
+    override val waterTint get() = "#4E8478"
+    override val chop get() = 0.18
     override fun scene() {
         hz = .3f; street(81, 0, 69, 4, 7, listOf("#D8B898", "#C89A80", "#E2CCA8"), listOf("#A0583E"), listOf(2), 830, 5, 7); hz = .05f
         // the campanile and the domes of St. Mark's
@@ -52,8 +57,16 @@ class Venedig(g: Grid) : Kit(g) {
         for (c in listOf(21, 26, 31)) dome(71, c, 2, hx("#8E9A98")); fill(72, 81, 19, 33, hx("#E6D8BE")); for (c in 20..32 step 3) { window(77, c); put(78, c, hx("#38403E")) }
         hz = 0f
         // Santa Maria della Salute
-        val st = hx("#EDE6D6"); fill(68, 82, 44, 62, st); for (c in 46..60 step 3) { window(72, c); put(78, c, hx("#8A8478")); put(79, c, hx("#8A8478")) }; for (r in 74..81) for (c in 51..54) put(r, c, if (r < 76) hx("#D8CEBA") else hx("#4A4238"))
-        fill(60, 67, 47, 58, st); for (c in 48..57 step 2) put(63, c, hx("#5A5A58")); dome(59, 52, 6, hx("#8FA6A2")); for (r in 49..52) put(r, 52, st); put(48, 52, BRASS); for (c in listOf(47, 48, 57, 58)) put(66, c, hx("#C8BEAA")); dome(67, 61, 2, hx("#8FA6A2"))
+        val st = hx("#EEE9DC"); val sh = hx("#C4BEB0"); val lead = hx("#8A9CA0")
+        dome(60, 62, 3, lead); fill(61, 72, 59, 65, st); for (c in listOf(58, 66)) { tower(74, c, 2, 16, st, lead, 3, every = 20) }
+        // the octagon with columns, pediments and the scrolls that carry the drum
+        fill(70, 82, 43, 62, st); for (cc in 86..125) { val m = (cc - 86) % 10; if (m in 0..1) for (rr in 142..165) dot(rr, cc, if (m == 0) hx("#FFFFFF") else sh); dot(140, cc, sh); dot(141, cc, hx("#FFFFFF")); dot(152, cc, sh) }
+        for (c0 in listOf(92, 102, 112)) { for (k in 0..4) for (cc in c0 - 5 + k..c0 + 5 - k) dot(139 - k, cc, if (k == 0) sh else st); for (rr in 144..149) for (cc in c0..c0 + 1) dot(rr, cc, hx("#4A5254")) }
+        for (rr in 150..165) for (cc in 101..107) { val u = abs(cc - 104) / 3.6; if (rr > 150 + 4 * u * u) dot(rr, cc, if (abs(cc - 104) == 3) sh else hx("#3E3A34")) }
+        for (c0 in listOf(89, 97, 111, 119)) for (y in -4..4) for (x in -4..4) { val d = hypot(y.toDouble(), x.toDouble()); if (d < 4.4) dot(134 + y, c0 + x, if (d < 1.2 || d > 3.4) sh else st, x * .2) }
+        fill(58, 66, 47, 57, st); for (cc in 94..115) { if ((cc - 94) % 5 == 2) for (rr in 120..127) dot(rr, cc, hx("#4E5A5E")); dot(116, cc, sh); dot(131, cc, sh) }
+        dome(57, 52, 6, lead); for (y in 0..7) for (x in -2..2) dot(100 - y, 104 + x, if (y in 2..5 && abs(x) % 2 == 1) hx("#4E5A5E") else st, x * .3); for (k in 0..4) for (x in -(4 - k) / 2..(4 - k) / 2) dot(92 - k, 104 + x, lead); dot(87, 104, BRASS); dot(86, 104, BRASS)
+        for (cc in 84..127) { dot(166, cc, sh); dot(167, cc, hx("#A8A294")) }
         // palaces in front on the left
         val pal = listOf("#C86A4A", "#E0B078", "#D89A80", "#E8D0A8")
         for ((i, c) in listOf(0, 9, 34).withIndex()) { val w = 8; val h = 13 - i; fill(83 - h, 82, c, c + w - 1, hx(pal[i])); for (r in listOf(82 - h + 3, 82 - h + 7)) for (j in 1 until w - 1 step 2) { window(r, c + j); put(r - 1, c + j, hx("#F0E8D8")) }; roofRow(82 - h, c - 1, c + w, hx("#9A5038"), true); put(82, c + 3, hx("#3A3028")); put(81, c + 3, hx("#3A3028")) }
@@ -69,14 +82,19 @@ class Venedig(g: Grid) : Kit(g) {
 
 /** The iron tower on the Seine, glittering on the hour at night, a boat under the bridge. */
 class Paris(g: Grid) : Kit(g) {
+    override val waterTint get() = "#56684E"
+    override val chop get() = 0.12
     override fun scene() {
         hz = .34f; street(81, 0, 69, 6, 9, listOf("#D8CCB4", "#CFC4AE"), listOf("#7A8690"), listOf(4), 840, 5, 7, 2); hz = 0f
         // the tower
         val iron = hx("#8A6A4C")
-        for (r in 30..81) { val y = (r - 30) / 51.0; val hw = .6 + 13.5 * y.pow(2.5); for (c in floor(35 - hw).toInt()..ceil(35 + hw).toInt()) { val d = abs(c - 35.0); val leg = .9 + 3.4 * y
-            val solid = r < 50 || d > hw - leg || r in 60..61 || r in 71..72 || r in 68..70 && d > hw - leg - 1; val lattice = (r + c) % 2 == 0 || d > hw - 1
-            if (solid && d <= hw + .3) put(r, c, Px.mul(iron, if (lattice) 1.0 else .74), if (c > 35) .8 else -.6) else if (r in 73..76 && d < hw - leg && d > (hw - leg) * sqrt(((r - 72) / 6.0).coerceIn(0.0, 1.0))) put(r, c, Px.mul(iron, .9)) } }
-        for (r in 25..29) put(r, 35, iron); for (c in 29..41) { put(61, c, hx("#A88460")) }; for (c in 25..45) put(72, c, hx("#A88460"))
+        fun half(r: Double) = 1.0 + 27.0 * ((r - 58) / 105.0).coerceAtLeast(0.0).pow(2.35)
+        for (rr in 58..163) { val hw = half(rr.toDouble()); val leg = 2.0 + 7.4 * (rr - 58) / 105.0; for (cc in floor(70.5 - hw).toInt()..ceil(70.5 + hw).toInt()) { val d = abs(cc - 70.5); if (d > hw + .3) continue
+            val one = rr < 96; val inner = hw - leg; if (!one && d < inner && rr !in 121..124 && rr !in 143..146) { val y = (rr - 146) / 14.0; if (rr in 147..157 && d > inner - 1.6 - 5 * (1 - y).coerceIn(0.0, 1.0).pow(3)) dot(rr, cc, Px.mul(iron, .92)); continue }
+            // crossed bars between the edges of each leg
+            val u = if (one) (cc - 70.5) / hw else (d - inner) / leg; val edge = d > hw - 1.1 || !one && d < inner + 1.1; val cross = abs(((u * 3 + rr / 5.0) % 1 + 1) % 1 - .5) < .17 || abs(((u * 3 - rr / 5.0) % 1 + 1) % 1 - .5) < .17
+            if (edge || cross || rr % 9 == 0) dot(rr, cc, Px.mul(iron, if (edge) 1.08 else .86), if (cc > 70) .9 else -.6) else if ((rr + cc) % 3 != 0) dot(rr, cc, Px.mix(iron, hx("#B8C8CC"), .55)) } }
+        for (rr in 48..57) dot(rr, 70, iron); for ((rr, w) in listOf(121 to 13, 122 to 13, 123 to 11, 143 to 21, 144 to 21, 145 to 19, 94 to 4, 95 to 4)) for (cc in 70 - w..71 + w) dot(rr, cc, Px.mul(hx("#A88460"), if (rr % 2 == 1) 1.0 else .8))
         if (lampsOn > .1) { for (r in 34..80 step 3) { val hw = .6 + 13.5 * ((r - 30) / 51.0).pow(2.5); lamp(r, (35 - hw * .8).roundToInt(), amber, .5, 4.0); lamp(r, (35 + hw * .8).roundToInt(), amber, .5, 4.0) }; lamp(26, 35, pale, 1.0, 5.0) }
         fx("sparkle", 32, 80, 35, 13); if (lampsOn > .5) fx("beam", 27, 35, 24)
         // houses with zinc roofs, trees on the quay
@@ -91,18 +109,23 @@ class Paris(g: Grid) : Kit(g) {
 
 /** Big Ben with the real time in spirit, the Houses of Parliament, the wheel, red buses on the bridge. */
 class London(g: Grid) : Kit(g) {
+    override val waterTint get() = "#6A6A50"
+    override val chop get() = 0.25
     override fun scene() {
         hz = .4f; for ((c, w, h) in listOf(Triple(0, 6, 18), Triple(7, 5, 24), Triple(60, 7, 20), Triple(53, 5, 16))) high(81, c, w, h, hx("#8E9AA0")); tower(81, 13, 5, 26, hx("#9AAAB2"), hx("#9AAAB2"), 14, every = 3); hz = 0f
         // the wheel
-        val cx = 15; val cy = 64; for (k in 0 until 100) { val a = k * 2 * PI / 100; put((cy + 13 * sin(a)).roundToInt(), (cx + 13 * cos(a)).roundToInt(), hx("#E4E8EA")) }; for (k in 0 until 8) { val a = k * PI / 4 + .2; for (q in 2..12 step 2) put((cy + q * sin(a)).roundToInt(), (cx + q * cos(a)).roundToInt(), hx("#A8B0B4")) }
-        for (k in 0 until 12) { val a = k * PI / 6; val r = (cy + 14 * sin(a)).roundToInt(); val c = (cx + 14 * cos(a)).roundToInt(); if (lampsOn > .3) lamp(r, c, hx("#FF7AB0"), .5, 3.0) else put(r, c, hx("#5A7A90")) }; for (i in 0..17) { put(cy + i, cx - i / 3, hx("#C8CED0")); put(cy + i, cx + i / 3, hx("#C8CED0")) }
+        val cx = 30.5; val cy = 128.5; val steel = hx("#E4E8EA")
+        for (k in 0 until 32) { val a = k * PI / 16; line(cy, cx, cy + 25 * sin(a), cx + 25 * cos(a), hx("#B4BEC4")) }
+        for (k in 0 until 360) { val a = k * PI / 180; dot((cy + 26 * sin(a)).roundToInt(), (cx + 26 * cos(a)).roundToInt(), steel); if (k % 2 == 0) dot((cy + 24.4 * sin(a)).roundToInt(), (cx + 24.4 * cos(a)).roundToInt(), hx("#C4CCD0")) }
+        for (k in 0 until 32) { val a = k * PI / 16 + .1; val r = cy + 28 * sin(a); val c = cx + 28 * cos(a); if (lampsOn > .3 && k % 2 == 0) lamp((r / 2).toInt(), (c / 2).toInt(), hx("#FF7AB0"), .5, 3.0) else dot(r.roundToInt(), c.roundToInt(), hx("#4E6E84")) }
+        for (d in listOf(-11.0, 11.0)) for (w in 0..1) line(cy, cx + w, 164.0, cx + d + w, steel)
         // Parliament
         val st = hx("#CBB280"); val dk = hx("#8E7C5A"); val slate = hx("#5E6A70")
         for (c in 30..69) for (r in 70..82) put(r, c, if (c % 3 == 0) dk else st, if (c % 3 == 0) .5 else -.2); for (c in 31..68 step 3) { window(74, c); window(79, c); put(69, c, st); put(68, c, dk) }
         for (c in 33..69) if (c % 9 < 7) put(69, c, slate); tower(82, 58, 7, 28, st, slate, 0); for (c in 58..64 step 2) for (i in 1..3) put(54 - i, c, st); flag(45, 61, "#28407A", "#C8322A", 8)
         // the clock tower
         for (r in 44..82) for (c in 38..44) put(r, c, if (c % 2 == 0) st else Px.mul(st, .88), if (c > 42) .9 else -.4); for (c in 37..45) { put(43, c, dk); put(54, c, dk) }
-        for (r in 45..53) for (c in 37..45) put(r, c, if (hypot(r - 49.0, c - 41.0) < 4.2) (if (lampsOn > .3) hx("#FFF6D0") else hx("#F4F0E0")) else dk, 0.0, if (lampsOn > .3 && hypot(r - 49.0, c - 41.0) < 4.2) OWN else LAND)
+        for (r in 45..53) for (c in 37..45) put(r, c, dk); dial(98.5, 82.5, 7.2, if (lampsOn > .3) hx("#FFF6D0") else hx("#F6F2E4"), BRASS, lampsOn > .3)
         fx("clock", 49, 41, 4); for (k in 0..9) { val w = (4.4 * (1 - k / 10.0)).roundToInt(); for (c in 41 - w..41 + w) put(42 - k, c, if (k in 3..4) st else if (white && c < 41) snowC else slate, if (c > 41) .8 else -.5) }; put(32, 41, BRASS); put(31, 41, BRASS)
         if (lampsOn > .3) { lamps += Lamp(49.0, 41.0, 1.0, pale, 8.0); for (c in 32..68 step 6) lamps += Lamp(80.0, c.toDouble(), .6, amber, 6.0) }
         // the bridge with the bus
@@ -115,6 +138,8 @@ class London(g: Grid) : Kit(g) {
 
 /** Narrow gabled houses on the canal, a brick bridge with lights in its arch, bicycles, house boats. */
 class Amsterdam(g: Grid) : Kit(g) {
+    override val waterTint get() = "#46523C"
+    override val chop get() = 0.03
     override fun scene() {
         hz = .3f; street(80, 0, 69, 14, 17, listOf("#8A5A4A", "#7A6A5A"), listOf("#5A5048"), listOf(0), 850, 6, 7); tower(80, 33, 5, 30, hx("#B0785A"), hx("#5E7A74"), 12, true); hz = 0f
         // tall fronts, each with another gable and white frames
@@ -140,6 +165,8 @@ class Amsterdam(g: Grid) : Kit(g) {
 
 /** The stone bridge with its statues and towers over the Vltava, the castle and the cathedral above. */
 class Prag(g: Grid) : Kit(g) {
+    override val waterTint get() = "#48584C"
+    override val chop get() = 0.1
     override fun scene() {
         hz = .2f; land(Outline(0, 68, 14, 62, 26, 59, 46, 59, 58, 64, 70, 70), 0, cols, shore, leaf, hx("#5E7E50"), 860)
         // the castle
@@ -170,7 +197,7 @@ class Lissabon(g: Grid) : Kit(g) {
         for (r in 86 until rows) for (c in 0 until cols) if (r > 88 + abs(c - 35) / 3) put(r, c, Px.mul(hx("#D8CCB4"), .9 + .16 * hs(r, c, 877)))
         val walls = listOf("#F0D890", "#E8A088", "#8AB4C4", "#F4ECDC", "#D86A54", "#A8C8A8"); val roof = hx("#B0623E")
         fun side(cs: List<Int>, w: Int, base: (Int) -> Int, dir: Int, k: Int) { for ((i, c) in cs.withIndex()) { val b = base(i); val h = 17 + (hs(i, k, 874) * 5).toInt(); val v = hx(walls[(i * 2 + k) % walls.size])
-            for (y in 0 until h) for (j in 0 until w) put(b - y, c + j, Px.mul(v, .93 + .1 * hs(b - y, c + j, 875)), dir * .6); for (y in listOf(3, 8, 13)) for (j in 1 until w - 1 step 3) { window(b - y, c + j); window(b - y - 1, c + j); put(b - y + 1, c + j - 1, hx("#3A3E40")); put(b - y + 1, c + j, hx("#3A3E40")); put(b - y + 1, c + j + 1, hx("#3A3E40")) }
+            for (y in 0 until h) for (j in 0 until w) put(b - y, c + j, Px.mul(v, .93 + .1 * hs(b - y, c + j, 875)), dir * .6); for (y in listOf(3, 8, 13)) for (j in 1 until w - 1 step 3) { window(b - y, c + j); window(b - y - 1, c + j); for (x in -1..3) { dot(2 * (b - y) + 2, 2 * (c + j) + x, hx("#2E3234")); if (x % 2 != 0) dot(2 * (b - y) + 1, 2 * (c + j) + x, hx("#3A3E40")) } }
             roofRow(b - h, c - 1, c + w, roof, true); roofRow(b - h - 1, c, c + w - 1, roof, false); for (y in 0..2) put(b - y, c + w - 2, hx(listOf("#2F6A5A", "#7A3A2A", "#2F4A7A")[i % 3])) } }
         side(listOf(14, 7, 0), 8, { 92 + it * 9 }, 1, 1); side(listOf(47, 54, 62), 8, { 92 + it * 9 }, -1, 2)
         // the street runs down towards the viewer, cobbles and rails
@@ -187,6 +214,7 @@ class Lissabon(g: Grid) : Kit(g) {
 
 /** The curved viaduct in the Highlands with a steam train, Loch Shiel, heather in late summer. */
 class Glenfinnan(g: Grid) : Kit(g) {
+    override val waterTint get() = "#2A3E44"
     override fun scene() {
         val heath = if (month in 8..9) hx("#9A6A86") else if (month in 10..12 || month <= 3) hx("#8E7448") else hx("#7A9250")
         range(Outline(0, 56, 10, 50, 18, 46, 26, 52, 34, 58, 44, 52, 52, 44, 58, 42, 64, 48, 70, 53), hx("#7A8A86"), .42, 880)
@@ -209,6 +237,8 @@ class Glenfinnan(g: Grid) : Kit(g) {
 
 /** Black sand, a wide waterfall, a geyser, a glowing volcano, northern lights on clear winter nights. */
 class Island(g: Grid) : Kit(g) {
+    override val waterTint get() = "#2A4A58"
+    override val chop get() = 0.3
     override fun scene() {
         // the volcano far behind
         hz = .34f; for (c in 0 until cols) for (r in Outline(0, 74, 14, 70, 26, 58, 32, 51, 38, 51, 44, 57, 56, 68, 70, 72).at(c).roundToInt() until shore) { val q = Noise.soft(c / 2.4, r / 2.4, 900); put(r, c, if (r < 60 + q * 8 && !(c in 33..37)) snowC else Px.mul(hx("#5A5658"), .85 + .3 * q), if (c < 35) -.8 else .8) }
@@ -230,6 +260,8 @@ class Island(g: Grid) : Kit(g) {
 
 /** Yachts under stacked houses, the palace on its rock, racing cars along the quay in May. */
 class Monaco(g: Grid) : Kit(g) {
+    override val waterTint get() = "#1E5E88"
+    override val chop get() = 0.1
     override fun scene() {
         hz = .34f; land(Outline(0, 50, 12, 46, 24, 42, 34, 45, 46, 40, 56, 44, 70, 48), 0, cols, shore, hx("#8E9280"), hx("#6E8060"), 920); hz = .08f
         val w = listOf("#F0E2C4", "#E8C8A0", "#F4ECDC", "#E0B090", "#D8D4C8"); val f = listOf("#B86A4C", "#D8D0C0"); 

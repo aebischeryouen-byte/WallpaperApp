@@ -18,7 +18,7 @@ fun Grid.riviera() {
     road = shore - 3
     laneTop = shore + 7; laneBottom = shore + 40
     waterFarDay = Px.hx("#2E6272"); waterNearDay = Px.hx("#173E4E"); waterFarNight = Px.hx("#081622"); waterNearNight = Px.hx("#030A12")
-    mirrorRows = 16; mirrorA = .18
+    mirrorRows = 28; mirrorA = .54
     val tunnelA = 4; val tunnelB = 31
     track = doubleArrayOf(tunnelA.toDouble(), tunnelB.toDouble(), 33.0, 47.0)
     val autumn = inp.month in 9..10

@@ -89,11 +89,13 @@ internal class PlacesMotion(private val m: Motion) {
     }
 
     private fun Motion.gear(row: Int, col: Int, r: Int, teeth: Int, a: Double, spokes: Int, v: Int) {
-        for (dr in -r - 1..r + 1) for (dc in -r - 1..r + 1) {
-            val q = hypot(dr.toDouble(), dc.toDouble()); if (q > r + 1.2) continue; val w = atan2(dr.toDouble(), dc.toDouble()) - a
-            val rim = q > r - 1.9; val tooth = q > r - .2
-            val on = if (tooth) cos(w * teeth) > .1 else if (rim || q < 1.8) true else { val s = w * spokes / (2 * PI); abs(s - s.roundToInt()) * 2 * PI / spokes * q < .75 }
-            if (on) cell(col + dc, row + dr, Px.mul(v, if (q < 1) .5 else (1.0 - .16 * (dr + dc) / r) * (if (rim) 1.0 else .86)))
+        // in fine dots: only what is teeth, rim, spokes and hub
+        val q2 = r * 2
+        for (y in -q2 - 2..q2 + 2) for (x in -q2 - 2..q2 + 2) {
+            val q = hypot(y.toDouble(), x.toDouble()) / 2; if (q > r + 1.1) continue; val w = atan2(y.toDouble(), x.toDouble()) - a
+            val rim = q > r - 1.8; val hub = q < 1.6
+            val on = if (q > r - .1) cos(w * teeth) > .05 else rim || hub || run { val s = w * spokes / (2 * PI); abs(s - s.roundToInt()) * 2 * PI / spokes * q < .52 }
+            if (on) small(2 * col + x, 2 * row + y, Px.mul(v, (1.04 - .14 * (y + x) / q2) * (if (hub) (if (q < .8) .45 else .8) else if (q > r - .3) .84 else if (rim && q < r - 1.3) .78 else 1.0)), 255)
         }
     }
 
@@ -101,7 +103,7 @@ internal class PlacesMotion(private val m: Motion) {
     private fun Motion.clock(d: SceneDyn, f: Fx, now: Long, live: Boolean) {
         val v = f.v; val sec = if (live) now % 60_000 / 1000.0 else 0.0; val min = d.hour * 60 % 60; val hour = d.hour % 12
         fun hand(part: Double, len: Double, back: Double, wide: Double, col: Int) { val a = part * 2 * PI - PI / 2; var s = -back; while (s <= len) { var w = -wide; while (w <= wide) { cell((v[1] + cos(a) * s - sin(a) * w).roundToInt(), (v[0] + sin(a) * s + cos(a) * w).roundToInt(), col); w += .8 }; s += .7 } }
-        if (v[2] < 8) { hand(hour / 12, v[2] * .55, 0.0, 0.0, c("#22282C")); hand(min / 60, v[2] * .95, 0.0, 0.0, c("#22282C")); return }
+        if (v[2] < 8) { for ((part, len) in listOf(hour / 12 to .50, min / 60 to .84)) { val a = part * 2 * PI - PI / 2; val n = (v[2] * 2 * len).toInt(); for (i in 0..n) small((v[1] * 2 + .5 + cos(a) * i).roundToInt(), (v[0] * 2 + .5 + sin(a) * i).roundToInt(), c("#1E2226"), 255) }; return }
         hand(hour / 12, v[2] * .56, 3.0, .8, c("#F6F2E2")); hand(min / 60, v[2] * .86, 4.0, .4, c("#F6F2E2"))
         if (live) hand(floor(sec) / 60, v[2] * .92, 5.0, 0.0, c("#E8482E")); cell(v[1], v[0], c("#E8482E"))
     }

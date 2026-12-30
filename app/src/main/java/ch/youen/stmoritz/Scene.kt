@@ -198,32 +198,34 @@ object Scene {
                 }
             }
             var k = 0
-            for (r in base - h + 2 until base - 1 step 2) for (c in c0 + 1 until c0 + w - 1 step 2) { win(r, c, pid * 50 + k); k++ }
+            val small = h <= 4
+            for (r in base - h + (if (small) 1 else 2) until base - (if (small) 0 else 1) step 2) for (c in c0 + 1 until c0 + w - 1 step 2) { win(r, c, pid * 50 + k); k++ }
             put(base - 1, c0 + w / 2, Px.hx("#2A2018"))
         }
         val rt = Random(21); var pid = 1
         // chalets up the hill
-        for (d in intArrayOf(-9, -3, 3, 9, 14, 21, 27)) { val c0 = X(d); if (c0 in 0 until cols) block(c0, hill[c0] + L(9) + rt.nextInt(3), 4, 3, pid++, true) }
+        for (d in intArrayOf(-9, -3, 3, 9, 14, 21, 27)) { val c0 = X(d); if (c0 in 0 until cols) block(c0, hill[c0] + L(9) + rt.nextInt(3), 3, 3, pid++, true) }
         // grand hotels on the slope, rising to the left
-        block(X(-10), Y(77), 5, 6, pid++, false); block(X(-5), Y(76), 6, 7, pid++, true)
+        block(X(-10), Y(77), 4, 4, pid++, false); block(X(-5), Y(76), 5, 5, pid++, true)
         var cd = 0
         while (cd < 40) {
-            val w = rt.nextInt(4) + 4; val base = 76 - (max(0, 30 - cd) * .18).toInt(); val h = rt.nextInt(5) + 6
+            val w = rt.nextInt(3) + 3; val base = 76 - (max(0, 30 - cd) * .18).toInt(); val h = rt.nextInt(4) + 4
             block(X(cd), Y(base), L(w) or 1, L(h), pid++, rt.nextDouble() < .45)
+            if (rt.nextDouble() < .6) block(X(cd + 1), Y(base - h - 3), 3, 3, pid++, true)
             cd += w + rt.nextInt(2)
         }
         // the palace hotel: mansard roof and a broad square tower with a wide pointed roof
-        val gx = X(18); val gw = L(10) or 1; val gb = Y(74); val gh = L(9)
+        val gx = X(18); val gw = L(8) or 1; val gb = Y(74); val gh = L(7)
         block(gx, gb, gw, gh, pid++, false)
         val gt = gb - gh
         for (c in gx - 1..gx + gw) { put(gt - 1, c, SLATE_D); put(gt - 2, c, SLATE); put(gt - 3, c, snowOr(gt, c, Px.mul(SNOW, .9), SLATE)) }
         for (c in gx + 1 until gx + gw - 1 step 3) win(gt - 1, c, 990 + c)
-        val tw = 5; val tx0 = gx + gw - tw - 1; val tTop = gt - 9
+        val tw = 4; val tx0 = gx + gw - tw - 1; val tTop = gt - 7
         for (r in tTop until gt) for (c in tx0 until tx0 + tw) put(r, c, Px.mul(FACADE, if (c < tx0 + tw / 2) .7 else .58))
-        win(tTop + 2, tx0 + 1, 981); win(tTop + 2, tx0 + 3, 982); win(tTop + 5, tx0 + 2, 983)
-        val roofH = 6
+        win(tTop + 2, tx0 + 1, 981); win(tTop + 2, tx0 + 2, 982); win(tTop + 4, tx0 + 1, 983)
+        val roofH = 5
         for (i in 0 until roofH) {                                   // wide pyramid roof, from 7 dots down to 1
-            val half = (roofH - 1 - i) * 3 / (roofH - 1)
+            val half = (roofH - 1 - i) * 2 / (roofH - 1) + (if (i == 0) 1 else 0)
             val mid = tx0 + tw / 2
             for (c in mid - half..mid + half) put(tTop - 1 - i, c, if (i == 0 && snowAmt > 0) Px.mul(SNOW, .85) else if (c <= mid) SLATE else SLATE_D)
         }
@@ -250,15 +252,15 @@ object Scene {
         val rb = Random(5)
         var dx = 42
         while (dx < 76) {
-            val w = 3 + rb.nextInt(3); val h = 3 + rb.nextInt(3); val base = Y(80) + rb.nextInt(3)
+            val w = 3 + rb.nextInt(2); val h = 2 + rb.nextInt(3); val base = Y(80) + rb.nextInt(3)
             block(X(dx), base, w, h, pid++, rb.nextDouble() < .6)
             dx += w + 1 + rb.nextInt(2)
         }
-        block(X(47), Y(79), 7, 6, pid++, false); block(X(66), Y(79), 6, 5, pid++, false)
+        block(X(47), Y(79), 5, 4, pid++, false); block(X(66), Y(79), 5, 4, pid++, false)
         // lakeside: houses, a hotel on the right, small firs
-        for (d in intArrayOf(-6, 1, 7, 30, 50)) block(X(d), shore - 2, 5, 4, pid++, true)
-        block(X(56), shore - 2, 8, 7, pid++, false)
-        block(X(65), shore - 2, 5, 4, pid++, true)
+        for (d in intArrayOf(-6, 1, 7, 30, 50)) block(X(d), shore - 2, 4, 3, pid++, true)
+        block(X(56), shore - 2, 6, 5, pid++, false)
+        block(X(65), shore - 2, 4, 3, pid++, true)
         for (d in intArrayOf(-9, 5, 13, 27, 38, 47, 61, 70)) {
             val c0 = X(d)
             for (i in 0 until 7) for (dc in -(i / 2)..(i / 2)) {

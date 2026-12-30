@@ -262,7 +262,7 @@ object Scene {
                 if (horses) events += "horses"
                 if (marathon) events += "marathon"
                 if (solid && !cars && !horses && daytime) { events += "skaters"; events += "skiers" }
-                if (lakeState == 0 && inp.month in 6..9 && (inp.sim || (h in 11.0..18.5 && (inp.wx?.wind ?: 0.0) >= 8))) events += "boats"
+                if (lakeState == 0 && inp.month in 6..9 && (inp.wx?.code ?: 0) < 95 && (inp.sim || (h in 11.0..18.5 && (inp.wx?.wind ?: 0.0) >= 8))) events += "boats"
                 if ((md == 1231 && h >= 23.9) || (md == 101 && h < 0.7) || (md == 801 && h in 21.5..23.5) || (inp.sim && (md == 1231 || md == 801))) events += "fireworks"
                 if (inp.month == 12 && inp.day in 6..23) events += "sledge"
             } else {
@@ -426,6 +426,7 @@ object Scene {
         fun skyPos(az: Double, a: Double) = doubleArrayOf((az - 100) / 160 * VIEW + (COLS - VIEW) / 2, horizonRow - a / 55 * (horizonRow - topRow))
         val sp = skyPos(inp.sun.az, alt); val mp = skyPos(inp.moon.az, inp.moon.alt)
         val r0d = 3.9
+        val veil = .92 * smooth(.75, 1.0, cover)          // an overcast sky hides the sun and the moon
         val rainbow = wx != null && alt in 4.0..40.0 && cover < .8 && (wx.precip > 0.1 || wx.code in 51..67 || wx.code in 80..82) && wx.temp > 1
         if (rainbow) events += "rainbow"
         val rbX = COLS - sp[0]; val rbY = horizonRow + 6.0; val rbR = 30.0
@@ -439,14 +440,14 @@ object Scene {
                 if (twinkle < starP) { v = Px.mix(v, IVORY, .3 + tw2 * .6); sz = SIZE_SMALL }
                 if (alt > -2) {
                     val ds = hypot(c - sp[0], r - sp[1])
-                    if (ds < r0d) { v = SUN; sz = SIZE_BIG } else if (ds < 9.0) v = Px.mix(v, BRASS, (9.0 - ds) / 9.0 * .5 * (1 - cover * .7))
+                    if (ds < r0d) { v = Px.mix(SUN, v, veil); if (veil < .5) sz = SIZE_BIG } else if (ds < 9.0) v = Px.mix(v, BRASS, (9.0 - ds) / 9.0 * .5 * (1 - cover * .7))
                 }
                 if (inp.moon.alt > -2) {
                     val dm = hypot(c - mp[0], r - mp[1])
                     if (dm < r0d) {
                         var u = (c - mp[0]) / r0d; val w = (r - mp[1]) / r0d
                         if (!inp.moon.waxing) u = -u
-                        v = if (u >= (1 - 2 * inp.moon.fraction) * sqrt(max(0.0, 1 - w * w))) IVORY else MOON_DARK; sz = SIZE_BIG
+                        v = if (u >= (1 - 2 * inp.moon.fraction) * sqrt(max(0.0, 1 - w * w))) IVORY else MOON_DARK; v = Px.mix(v, col[i], veil); if (veil < .5) sz = SIZE_BIG
                     } else if (dm < 8.0 && dayness < .5) v = Px.mix(v, IVORY, (8.0 - dm) / 8.0 * .15)
                 }
                 val f = field[i]

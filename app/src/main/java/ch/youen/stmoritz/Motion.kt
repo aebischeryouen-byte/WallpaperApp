@@ -142,12 +142,17 @@ class Motion {
                 g.dot(s[0], s[1], rd * (0.7f + s[2] * .12f), if (d.night) Px.rgb(120.0, 126.0, 132.0) else Px.rgb(205.0, 210.0, 214.0), (110 * (1 - s[2] / 6f)).toInt())
             }
         }
-        // aurora on a strong solar storm night: a green curtain with a pink hem, that waves
-        if (e.contains("aurora") && d.dayness < 0.2) {
-            for (col in 0 until cols) for (k in 0 until 10) {
-                val wave = sin(col / 6.0 + t / 2500.0) * 3 + sin(col / 2.7 + t / 1700.0)
-                val a = (1 - k / 10.0) * (.35 + .25 * sin(col / 3.0 + now / 900.0))
-                g.dot(cx(col), ((16 + wave.roundToInt() + k) * pp + pp / 2), rd, if (k < 2) Px.rgb(200.0, 90.0, 160.0) else Px.rgb(90.0, 230.0, 150.0), (a.coerceIn(0.0, 1.0) * 200).toInt())
+        // aurora on a strong solar storm night: rays that stand on a bright green hem and fade to violet above
+        if (e.contains("aurora") && d.dayness < 0.2 && d.cover < .85) {
+            for (col in 0 until cols) {
+                val hem = 40 + (sin(col / 9.0 + t / 5200.0) * 5 + sin(col / 3.7 - t / 3100.0) * 1.6).roundToInt()
+                val ray = .5 + .3 * sin(col / 2.3 + t / 900.0) + .2 * sin(col / 5.1 - t / 1400.0)
+                val len = 12 + (12 * ray).roundToInt()
+                for (k in 0 until len) {
+                    val q = k / len.toDouble(); val a = (1 - q).pow(1.4) * (.35 + .65 * ray)
+                    g.dot(cx(col), cx(hem - k), rd * 1.05f, Px.mix(c("#5CF0A0"), c("#9A5AD8"), q * 1.3), (a.coerceIn(0.0, 1.0) * 215).toInt())
+                }
+                g.dot(cx(col), cx(hem + 1), rd * .9f, c("#5CF0A0"), (70 * ray).toInt().coerceAtLeast(0))
             }
         }
         // mist drifting along the hills

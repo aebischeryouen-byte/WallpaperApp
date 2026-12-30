@@ -231,8 +231,15 @@ fun Grid.stMoritzWater() {
             fun inside(r: Int, c: Int, d: Double) = ((c - cx) / (ax + d)).pow(2) + ((r - cy) / (ay + d)).pow(2) < 1
             for (r in shore + 2 until rows) for (c in 0 until cols) {
                 val i = r * cols + c
-                if (inside(r, c, 1.0) && !inside(r, c, -2.0)) col[i] = Px.mix(Px.mul(col[i], .72), Px.hx("#8FA2B0"), .25)
-                else if (inside(r, c, 2.0) && !inside(r, c, -3.0)) col[i] = Px.mix(col[i], Px.hx("#F4F8FA"), .6 * max(.35, dayness))
+                if (inside(r, c, 1.0) && !inside(r, c, -2.0)) col[i] = Px.mix(Px.mul(col[i], if (night) .5 else .72), Px.hx("#8FA2B0"), if (night) .12 else .25)
+                else if (inside(r, c, 2.0) && !inside(r, c, -3.0)) col[i] = Px.mix(col[i], Px.hx("#F4F8FA"), .6 * max(.55, dayness))
+            }
+            // lamps around the course at night, each with a pool of light on the snow
+            if (night) for (k in 0 until 14) {
+                val a = k * PI / 7; val lr = (cy + (ay + 4) * sin(a)).roundToInt(); val lc = (cx + (ax + 4) * cos(a)).roundToInt()
+                for (dr in -4..4) for (dc in -6..6) { val r = lr + dr; val c = lc + dc; if (r in shore until rows && c in 0 until cols) { val i = r * cols + c
+                    col[i] = Px.mix(col[i], FLOOD, .34 * max(0.0, 1 - hypot(dr / 4.5, dc / 6.5))) } }
+                put(lr, lc, FLOOD, LIGHT)
             }
         }
 }

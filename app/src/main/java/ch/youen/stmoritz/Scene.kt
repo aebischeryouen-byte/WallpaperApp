@@ -186,24 +186,54 @@ object Scene {
             put(r, c, if (on) WARM else WIN_OFF, if (on) LIGHT else LAND)
             if (on) lights += doubleArrayOf(r.toDouble(), c.toDouble(), 1.0)
         }
+        // Engadin houses: light plaster in a few tones, a shaded side, eaves that cast a line,
+        // low gable roofs under snow, a chimney now and then; hotels with a cornice, an attic floor and floor bands.
+        val plaster = intArrayOf(Px.hx("#E2D9C6"), Px.hx("#D8C7A6"), Px.hx("#E6DFD2"), Px.hx("#CDB08C"), Px.hx("#D6C2B4"), Px.hx("#C9BFA9"))
+        val glass = Px.hx("#2B3440")
         fun block(c0: Int, base: Int, w: Int, h: Int, pid: Int, pitch: Boolean) {
-            for (r in base - h until base) for (c in c0 until c0 + w) put(r, c, Px.mul(FACADE, if ((c - c0) % 2 == 1) .62 else .55))
+            val wall = Px.mul(plaster[Math.floorMod(pid * 7 + 3, plaster.size)], .72)
+            val hotel = !pitch && h >= 5
+            for (r in base - h until base) for (c in c0 until c0 + w) {
+                var v = if (c == c0 + w - 1 && w > 2) Px.mul(wall, .78) else wall          // shaded right side
+                if (hotel && (base - r) % 2 == 0 && r < base - 1) v = Px.mul(v, .9)       // floor bands
+                put(r, c, v)
+            }
+            for (c in c0 until c0 + w) put(base - h, c, Px.mul(wall, .62))                // shadow under the eaves
             if (!pitch) {
-                for (c in c0 - 1..c0 + w) put(base - h - 1, c, snowOr(base, c, SNOW, Px.hx("#5A5450")))
-                for (c in c0 until c0 + w) put(base - h, c, Px.hx("#3A3230"))
+                val top = base - h - 1
+                for (c in c0 - 1..c0 + w) put(top, c, Px.hx("#4A4440"))                  // cornice
+                if (hotel && w >= 5) {                                                     // attic floor, set back
+                    for (c in c0 + 1 until c0 + w - 1) put(top - 1, c, Px.mul(wall, .85))
+                    for (c in c0 + 2 until c0 + w - 2 step 2) win(top - 1, c, pid * 50 + 40 + c)
+                    for (c in c0..c0 + w - 1) put(top - 2, c, snowOr(base, c, Px.mul(SNOW, .95), Px.hx("#5A5450")))
+                } else for (c in c0 - 1..c0 + w) put(top - 1, c, snowOr(base, c, Px.mul(SNOW, .95), Px.hx("#5A5450")))
             } else {
+                // low gable with an overhang of one dot on each side
                 val mid = c0 + (w - 1) / 2.0
-                for (i in 0 until w / 2 + 2) {
-                    for (c in ceil(mid - i).toInt()..floor(mid + i).toInt()) if (c in c0 - 1..c0 + w) {
-                        val roof = snowOr(base, c, SNOW, ROOF_SUMMER)
-                        put(base - h - 1 - (w / 2 + 1) + i, c, Px.mul(roof, if (c <= mid) 1.0 else .78))
+                val rh = (w + 3) / 4 + 1
+                for (i in 0 until rh) {
+                    val half = (i + 1) * (w + 2) / (2.0 * rh)
+                    val r = base - h - rh + i
+                    for (c in ceil(mid - half).toInt()..floor(mid + half).toInt()) if (c in c0 - 1..c0 + w) {
+                        val v = if (i == rh - 1) Px.hx("#3E3A36")                               // roof edge
+                            else Px.mul(snowOr(base, c, SNOW, ROOF_SUMMER), if (c <= mid) 1.0 else .82)
+                        put(r, c, v)
                     }
+                }
+                if (pid % 3 == 0 && w >= 4) {                                              // chimney
+                    val cc = (mid + w / 4.0).toInt(); val rr = base - h - rh + rh / 2
+                    put(rr - 1, cc, Px.hx("#5A504A")); put(rr - 2, cc, Px.hx("#5A504A"))
                 }
             }
             var k = 0
             val small = h <= 4
-            for (r in base - h + (if (small) 1 else 2) until base - (if (small) 0 else 1) step 2) for (c in c0 + 1 until c0 + w - 1 step 2) { win(r, c, pid * 50 + k); k++ }
-            put(base - 1, c0 + w / 2, Px.hx("#2A2018"))
+            val rStart = base - h + (if (small) 1 else 2)
+            for (r in rStart until base - (if (small) 0 else 1) step 2) for (c in c0 + 1 until c0 + w - 1 step 2) {
+                val i = r * cols + c
+                win(r, c, pid * 50 + k); k++
+                if (i in kind.indices && kind[i] == LAND) col[i] = glass                        // dark window glass
+            }
+            put(base - 1, c0 + w / 2, Px.hx("#3A2A1E"))                                    // door
         }
         val rt = Random(21); var pid = 1
         // chalets up the hill

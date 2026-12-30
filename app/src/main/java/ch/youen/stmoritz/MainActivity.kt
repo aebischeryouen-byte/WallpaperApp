@@ -67,7 +67,7 @@ class MainActivity : Activity() {
             setOnClickListener { onClick() }
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (48 * dp).toInt()).apply { topMargin = (8 * dp).toInt() }
         }
-        root.addView(text("PIXEL PANORAMA", 22f, brass, true))
+        root.addView(text(getString(R.string.app_name).uppercase(), 22f, brass, true))
         preview = SceneView(this)
         val ph = (resources.displayMetrics.heightPixels * 0.42f).toInt()
         val pw = (ph * resources.displayMetrics.widthPixels.toFloat() / resources.displayMetrics.heightPixels).toInt()
@@ -117,7 +117,7 @@ class MainActivity : Activity() {
         sim.check(20 + sims.indexOfFirst { it.first == Prefs.simDate(this) }.coerceAtLeast(0))
         sim.setOnCheckedChangeListener { _, id -> Prefs.of(this).edit().putInt("sim", sims[id - 20].first).apply(); SceneBus.changed(); preview.refresh() }
         root.addView(sim)
-        root.addView(text("Widget: lange auf den Startbildschirm drücken, Widgets, Pixel Panorama.", 12f, green))
+        root.addView(text("Widget: lange auf den Startbildschirm drücken, Widgets, ${getString(R.string.app_name)}.", 12f, green))
 
         setContentView(ScrollView(this).apply { fitsSystemWindows = true; setBackgroundColor(Color.BLACK); addView(root) })
         WeatherWorker.schedule(this)

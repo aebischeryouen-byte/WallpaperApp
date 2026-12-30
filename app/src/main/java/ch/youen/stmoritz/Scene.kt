@@ -109,7 +109,9 @@ object Scene {
             val sm = (g(y0, x0) * (1 - tx) + g(y0, x0 + 1) * tx) * (1 - ty) + (g(y0 + 1, x0) * (1 - tx) + g(y0 + 1, x0 + 1) * tx) * ty
             return .75 * sm + .25 * n(r, c)
         }
-        fun put(r: Int, c: Int, v: Int, k: Byte = LAND) { if (r in 0 until rows && c in 0 until cols) { col[r * cols + c] = v; kind[r * cols + c] = k } }
+        // cells of the ski run; anything drawn over them later (a house) is no longer run
+        val onRun = BooleanArray(rows * cols)
+        fun put(r: Int, c: Int, v: Int, k: Byte = LAND) { if (r in 0 until rows && c in 0 until cols) { col[r * cols + c] = v; kind[r * cols + c] = k; onRun[r * cols + c] = false } }
         val lights = ArrayList<DoubleArray>()   // r, c, strength
 
         // light of the day
@@ -185,7 +187,8 @@ object Scene {
         if (hillFog || (inp.wx != null && (inp.wx.code == 45 || inp.wx.code == 48))) events += "mist"
         // forested hill with a ski run down from the top
         fun pisteX(y: Double) = 9.0 + (y - 45) * 0.62 + 1.2 * sin(y / 3.0)
-        fun onPiste(x: Double, y: Double) = y in 45.0..70.0 && abs(x - pisteX(y)) < 1.4
+        fun pisteHalf(y: Double): Double = if (y > 61) 1.4 + (y - 61) * .8 else 1.4
+        fun onPiste(x: Double, y: Double): Boolean = y in 45.0..63.0 && abs(x - pisteX(y)) < pisteHalf(y)
         val hill = IntArray(cols) { c -> val x = xd(c); Y(40 + max(0.0, x - 4) * .55 + 1.2 * sin(x / 2.3)) - (if (c % 3 == 1) 1 else 0) }
         for (c in 0 until cols) {
             for (r in hill[c] until shore) {
@@ -194,6 +197,7 @@ object Scene {
                 val v = if ((slope || m(r, c) > .77) && snowy(r, c)) Px.mul(SNOW, if (slope) .9 else .8)
                     else if (slope) Px.mix(MEADOW, FIR, .45) else if (larch) LARCH else Px.mul(FIR, if ((r + c) % 3 != 0) 1.0 else .78)
                 put(r, c, v)
+                if (slope) onRun[r * cols + c] = true
             }
             put(hill[c], c, if (c % 2 == 0 && snowAmt > 0) Px.mul(SNOW, .8) else Px.mul(FIR, .9))
         }
@@ -208,7 +212,7 @@ object Scene {
         val flood = ArrayList<IntArray>()
         run {
             var y = 46.0
-            while (y < 69.0) {
+            while (y < 62.0) {
                 val r = Y(y); val c = X(pisteX(y) - 1.9)
                 put(r + 1, c, Px.hx("#3A3A3A")); put(r, c, if (floodOn) FLOOD else Px.hx("#6A6A66"), if (floodOn) LIGHT else LAND)
                 if (floodOn) flood += intArrayOf(r, c)
@@ -453,7 +457,7 @@ object Scene {
         }
         // the lit ski run glows cool white, the snow under it shines
         if (floodOn) {
-            for (r in 0 until rows) for (c in 0 until cols) if (onPiste(xd(c), yd(r)) && kind[r * cols + c] == LAND) col[r * cols + c] = Px.mix(col[r * cols + c], FLOOD, .55)
+            for (i in col.indices) if (onRun[i]) col[i] = Px.mix(col[i], FLOOD, .55)
             for (f in flood) for (dr in -3..3) for (dc in -3..3) {
                 val y = f[0] + dr; val x = f[1] + dc
                 if (y in 0 until rows && x in 0 until cols && kind[y * cols + x] != LIGHT) {
@@ -463,7 +467,7 @@ object Scene {
         }
         // light of the hour on land and water
         for (i in col.indices) if (kind[i] == LAND || kind[i] == WATER) col[i] = Px.mul(col[i], dim)
-        if (floodOn) for (r in 0 until rows) for (c in 0 until cols) if (onPiste(xd(c), yd(r)) && kind[r * cols + c] == LAND) col[r * cols + c] = Px.mix(col[r * cols + c], FLOOD, .45)
+        if (floodOn) for (i in col.indices) if (onRun[i]) col[i] = Px.mix(col[i], FLOOD, .45)
         // the moon's path on open water
         if (night && inp.moon.alt > 0 && lakeState < 2) {
             val mc = ((inp.moon.az - 100) / 160 * VIEW + (COLS - VIEW) / 2).roundToInt()

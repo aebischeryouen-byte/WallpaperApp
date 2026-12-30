@@ -92,7 +92,7 @@ class MotionTest {
         frames("santa", inp(at(2026, 12, 24, 19, 0), clear, 12, 24), span(ev, 45_000, 5000, 1500, 4))
         val ea = at(2027, 3, 28, 11, 0)
         frames("easter", inp(ea, summer, 3, 28, snowD = 0.0), span(ea, 40_000, 6000, 750, 4))
-        frames("birthday", inp(at(2027, 1, 24, 12, 0), sunny, 1, 24), List(4) { at(2027, 1, 24, 12, 0) + it * 2000L })
+        frames("birthday", inp(at(2027, 1, 24, 12, 0), sunny, 1, 24).copy(own = setOf("birthday")), List(4) { at(2027, 1, 24, 12, 0) + it * 2000L })
         frames("hearts", inp(at(2027, 2, 14, 12, 0), sunny, 2, 14), span(feb, 30_000, 8000, 2000, 3))
         frames("halloween", inp(at(2026, 10, 31, 20, 0), Wx(6.0, 1, 20, 0.0, 0.0, 3.0, 0.0, 30000.0), 10, 31), List(5) { at(2026, 10, 31, 20, 0) + it * 150L })
     }

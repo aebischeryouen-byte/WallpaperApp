@@ -16,8 +16,31 @@ object Prefs {
     /** A test date for the seasons: 0 off, else month*100 + day. */
     fun simDate(ctx: Context) = of(ctx).getInt("sim", 0)
 
+    /** A temperature in the unit chosen, as "12°". */
+    fun degrees(ctx: Context, c: Double) = "${Math.round(if (of(ctx).getBoolean("fahrenheit", false)) c * 1.8 + 32 else c)}°"
+
+    /** What one update after another has to carry over. */
+    fun upgrade(ctx: Context) {
+        val p = of(ctx); if (p.getInt("since", 0) >= 2) return
+        val e = p.edit().putInt("since", 2)
+        if (p.contains("wx_json")) {                 // the app was in use before
+            e.putBoolean("intro", true)
+            p.getInt("place", -1).let { if (it >= 0) Opened.add(ctx, it) }
+            if (Days.list(ctx).isEmpty()) Days.save(ctx, listOf(Day(1, "Geburtstag", 1, 24, 0, "birthday")))   // was built in until now
+        }
+        e.apply()
+    }
+
     /** The place shown: -1 the nearest to the phone, else one of Place. */
     fun place(ctx: Context) = of(ctx).getInt("place", -1).let { if (it < 0 || it >= Place.names.size) -1 else it }
+}
+
+/** Which places have been opened, and whether the app asks for support. */
+object Opened {
+    fun has(ctx: Context, p: Int) = p in Place.direct || p == Prefs.place(ctx) || p.toString() in (Prefs.of(ctx).getStringSet("opened", null) ?: emptySet())
+    fun add(ctx: Context, p: Int) { val s = Prefs.of(ctx); s.edit().putStringSet("opened", (s.getStringSet("opened", null) ?: emptySet()) + p.toString()).apply() }
+    /** The amounts stay hidden until payments through Google Play exist; the developer menu shows them for a look. */
+    fun asks(ctx: Context) = Prefs.of(ctx).getBoolean("show_support", false)
 }
 
 /** Messages inside the app process: a tap on the widget, new weather. */

@@ -15,8 +15,10 @@ import java.util.concurrent.TimeUnit
 /** Fetches the weather every 30 minutes, then updates the widget and the wallpaper. */
 class WeatherWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
+        Prefs.upgrade(applicationContext)                  // also when the app itself is not opened after an update
         val f = runCatching { WeatherRepo.refresh(applicationContext) }.getOrNull()
         runCatching { WeatherRepo.refreshQuarters(applicationContext) }
+        runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { WeatherRepo.refreshName(applicationContext) } }
         SceneBus.changed()
         runCatching { WeatherRepo.refreshLaunch(applicationContext) }
         runCatching { WeatherRepo.refreshIce(applicationContext) }

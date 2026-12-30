@@ -29,7 +29,8 @@ class FuzzTest {
             val place = i % Place.names.size; val rows = Scene.minRows(place) + r.nextInt(90)
             val inp = SceneInput(c.get(Calendar.HOUR_OF_DAY) + c.get(Calendar.MINUTE) / 60.0, 5.0 + r.nextInt(4), 16.0 + r.nextInt(6), Astro.sun(t, 46.5, 9.8), Astro.moon(t, 46.5, 9.8), wx,
                 c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH), r.nextDouble() * 900, rows, t / 3_600_000L, if (r.nextBoolean()) -1.0 else r.nextInt(60).toDouble(), c.get(Calendar.DAY_OF_WEEK),
-                r.nextInt(3) == 0, r.nextInt(6), place, 2027, if (r.nextBoolean()) -1.0 else r.nextInt(80) / 100.0)
+                r.nextInt(3) == 0, r.nextInt(6), place, 2027, if (r.nextBoolean()) -1.0 else r.nextInt(80) / 100.0,
+                own = if (i % 3 == 0) setOf(listOf("fireworks", "birthday", "hearts", "snow")[i / 3 % 4]) else emptySet(), off = if (i % 7 == 0) setOf("xmas", "fest", "nat") else emptySet())
             val t0 = System.nanoTime(); val res = Scene.build(inp); val ms = (System.nanoTime() - t0) / 1_000_000
             if (i > 40 && ms > slowest) slowest = ms
             assertTrue("empty dots in place $place", res.color.all { it ushr 24 == 0xFF })

@@ -42,6 +42,14 @@ object Place {
     val names = listOf("St. Moritz", "Kopenhagen, Nyhavn", "Italien, Cinque Terre", "Fribourg, Altstadt", "St. Moritz vom See, realistisch", "Bergsee, erfunden") + Spots.list.map { it.name }
     const val SCHWARZSEE = 16; const val ISLAND = 33; const val LEUCHTTURM = 49
     fun south(p: Int) = (Spots.of(p)?.lat ?: 0.0) < -10
+    /** The name without its addition, for lists. */
+    fun short(p: Int) = names[p].substringBefore(",")
+    /** The short name with the seams where a long word may break. */
+    fun breakable(p: Int) = listOf("Landwasser|viadukt", "Raketen|startplatz", "Lauter|brunnen", "Aletsch|gletscher", "Zukunfts|stadt", "Unterwasser|stadt", "Preike|stolen", "Schwarz|see").fold(short(p)) { s, w -> s.replace(w.replace("|", ""), w.replace("|", "\u00AD")) }
+    /** Where no weather reaches. */
+    val sheltered = setOf(43, 44, 45, 47, 48)
+    /** Places that open at once; each other one shows its preview the first time. */
+    val direct = setOf(ST_MORITZ, NYHAVN, BERGSEE, 11, 12, 27, 35, LEUCHTTURM)
     /** Under which heading the app lists a place. */
     fun group(p: Int) = when (p) { NYHAVN, RIVIERA -> "Europa"; BERGSEE -> "Erfunden"; in 0..4 -> "Schweiz"; else -> Spots.of(p)!!.group }
     fun isStMoritz(p: Int) = p == ST_MORITZ || p == ST_MORITZ_LAKE
@@ -74,6 +82,8 @@ data class SceneInput(
     val snowDepth: Double = -1.0, // real snow depth at the place in m; -1 uses the calendar
     val lat: Double = 46.5,       // where the phone is
     val launchAt: Long = 0,       // when the next rocket flies, 0 if not known
+    val own: Set<String> = emptySet(),  // what the user has chosen for this day, see Days
+    val off: Set<String> = emptySet(),  // groups of feast days that are switched off: xmas, fest, nat
 )
 
 /** The parts that move: drawn over the finished picture each frame. */
@@ -270,9 +280,11 @@ object Scene {
         return month * 100 + day
     }
 
-    fun build(asked: SceneInput): SceneResult {
+    fun build(wished: SceneInput): SceneResult {
+        // a day with snowfall of one's own: it snows, whatever the real weather does
+        val asked = if ("snow" in wished.own) wished.copy(wx = (wished.wx ?: Wx(0.0, 3, 80, 0.0, 0.0, 6.0, 270.0, 9000.0)).let { it.copy(snow = max(1.0, it.snow), cloud = max(70, it.cloud), precip = 1.0, vis = max(4000.0, it.vis)) }) else wished
         // the lighthouse always stands in a storm
-        val inp = if (asked.place == Place.LEUCHTTURM) asked.copy(wx = (asked.wx ?: Wx(8.0, 95, 90, 2.0, 0.0, 60.0, 270.0, 9000.0)).let { it.copy(temp = max(3.0, it.temp), code = 95, cloud = 84, precip = 1.6, snow = 0.0, wind = 62.0, windDir = 270.0, vis = 12000.0) }) else asked
+        val inp = if (asked.place == Place.LEUCHTTURM) asked.copy(wx = (asked.wx ?: Wx(8.0, 95, 90, 2.0, 0.0, 60.0, 270.0, 9000.0)).let { it.copy(temp = max(3.0, it.temp), code = 95, cloud = 84, precip = 1.6, snow = if ("snow" in asked.own) 1.0 else 0.0, wind = 62.0, windDir = 270.0, vis = 12000.0) }) else asked
         val g = Grid(inp)
         with(g) {
             val md = inp.month * 100 + inp.day
@@ -359,12 +371,17 @@ object Scene {
             // easter eggs, by date
             val ea = easter(inp.year)
             if (md == ea || md == ea + 1 || (inp.sim && md == 328)) events += "easter"
-            if (md == 124) events += "birthday"
             if (md == 1031 && (night || inp.sim)) events += "halloween"
             if (md == 1224 && (h >= 17 || inp.sim)) events += "santa"
             if (md == 214) events += "hearts"
             if (inp.stormG >= 3) events += "aurora"
             if (inp.place == Place.ST_MORITZ && night && inp.month in 11..12 || inp.place == Place.ST_MORITZ && night && inp.month in 1..3) events += "yeti"
+            if ("xmas" in inp.off) { events -= setOf("santa", "sledge", "nicholas"); if (md == 1231 || md == 101) events -= "fireworks"; tree = false }
+            if ("fest" in inp.off) events -= setOf("easter", "halloween", "hearts")
+            if ("nat" in inp.off && (md == 801 || md == 815)) events -= "fireworks"
+            // the day of one's own: fireworks all night, by day for a minute now and then
+            if ("fireworks" in inp.own && (night || (h * 60).toInt() % 5 == 0)) events += "fireworks"
+            events += inp.own - "fireworks" - "snow"
             events += "rare"                                // the UFO, dolphins and other rare guests decide by the clock
 
             skyTop = Px.mix(Px.hx("#01040A"), Px.hx("#12363C"), dayness)
@@ -563,7 +580,7 @@ object Scene {
             vc[i] = v; vsz[i] = sz
         }
 
-        if (airless) { events.clear(); events += "inside" }
+        if (airless) { val own = events.filter { it in inp.own }; events.clear(); events += "inside"; events += own }
         val precip = when {
             wx == null || airless -> 0
             wx.snow > 0.0 || (wx.code in 71..77 || wx.code == 85 || wx.code == 86) -> 1

@@ -103,6 +103,7 @@ object WeatherRepo {
     /** Where the weather is taken: the phone's place, refreshed about once an hour. */
     suspend fun location(ctx: Context): Pair<Double, Double> {
         val p = Prefs.of(ctx)
+        if (p.getBoolean("loc_manual", false)) return p.getFloat("loc_lat", 0f).toDouble() to p.getFloat("loc_lon", 0f).toDouble()
         val savedAt = p.getLong("loc_at", 0)
         val saved = if (savedAt > 0) p.getFloat("loc_lat", 0f).toDouble() to p.getFloat("loc_lon", 0f).toDouble() else null
         if (saved != null && System.currentTimeMillis() - savedAt < 55 * 60_000L) return saved
@@ -218,6 +219,30 @@ object WeatherRepo {
         (0 until a.length()).map { a.getJSONObject(it).let { o -> o.getLong("t") to o.getString("n") } }.filter { it.first > now - 30 * 60_000L }.minByOrNull { it.first }
     }.getOrNull()
 
+    class Town(val name: String, val region: String, val lat: Double, val lon: Double)
+    /** Towns by name, from the geocoder of Open-Meteo. Null without a connection. Not on the main thread. */
+    fun search(text: String): List<Town>? = runCatching {
+        val a = JSONObject(get("https://geocoding-api.open-meteo.com/v1/search?count=8&language=de&name=" + java.net.URLEncoder.encode(text.trim(), "UTF-8")) ?: return null).optJSONArray("results") ?: return emptyList()
+        (0 until a.length()).map { a.getJSONObject(it) }.map { Town(it.getString("name"), listOf(it.optString("admin1"), it.optString("country")).filter { s -> s.isNotEmpty() }.joinToString(", "), it.getDouble("latitude"), it.getDouble("longitude")) }
+    }.getOrNull()
+
+    /** The name of the town the weather is for, looked up by the phone itself when it has moved. */
+    @Suppress("DEPRECATION")
+    fun refreshName(ctx: Context) {
+        val p = Prefs.of(ctx); if (p.getBoolean("loc_manual", false) || p.getLong("loc_at", 0) == 0L) return
+        val lat = p.getFloat("loc_lat", 0f).toDouble(); val lon = p.getFloat("loc_lon", 0f).toDouble(); val key = String.format(Locale.US, "%.2f,%.2f", lat, lon)
+        if (p.getString("loc_named", "") == key) return
+        val a = android.location.Geocoder(ctx, Locale.GERMAN).getFromLocation(lat, lon, 1)?.firstOrNull() ?: return
+        p.edit().putString("loc_name", a.locality ?: a.subAdminArea ?: a.adminArea ?: return).putString("loc_named", key).apply()
+    }
+    fun townName(ctx: Context): String { val p = Prefs.of(ctx); return if (p.getLong("loc_at", 0) == 0L) "St. Moritz" else p.getString("loc_name", null) ?: "deinen Standort" }
+
+    fun words(code: Int) = when (code) {
+        0 -> "klar"; 1 -> "fast klar"; 2 -> "leicht bewölkt"; 3 -> "bedeckt"; 45, 48 -> "Nebel"
+        in 51..57 -> "Nieselregen"; in 61..67 -> "Regen"; in 71..77 -> "Schneefall"; in 80..82 -> "Regenschauer"; 85, 86 -> "Schneeschauer"
+        in 95..99 -> "Gewitter"; else -> "bewölkt"
+    }
+
     fun iconFor(wx: Wx, day: Boolean) = when (wx.code) {
         0, 1 -> if (day) "sun" else "moon"
         2 -> if (day) "pcloud" else "ncloud"
@@ -230,22 +255,22 @@ object WeatherRepo {
     }
 
     /** The next slots: now, every 3 hours, sunrise and sunset, on into tomorrow, so that there are always 6 while the forecast reaches. */
-    fun nextSlots(f: Forecast, now: Long): List<Slot> {
+    fun nextSlots(f: Forecast, now: Long, count: Int = 6, step: Int = 3, sun: Boolean = true): List<Slot> {
         fun midnight(day: Int) = Calendar.getInstance().apply { timeInMillis = now; add(Calendar.DAY_OF_YEAR, day); set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
         val list = mutableListOf<Slot>()
         fun label(t: Long): String { val c = Calendar.getInstance().apply { timeInMillis = t }; return "%d:%02d".format(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)) }
         fun day(t: Long) = Astro.sun(t, f.lat, f.lon).alt > -0.8
         list += Slot(now, SlotKind.NOW, f.at(now), "Jetzt", iconFor(f.at(now), day(now)))
         for (d in 0..1) {
-            for (h in 0..21 step 3) {
+            for (h in 0..23 step step) {
                 val t = midnight(d).apply { set(Calendar.HOUR_OF_DAY, h) }.timeInMillis
                 if (t > now + 20 * 60_000L && t <= f.until) list += Slot(t, SlotKind.HOUR, f.at(t), label(t), iconFor(f.at(t), day(t)))
             }
             val start = midnight(d).timeInMillis
-            f.sunriseOn(start)?.let { if (it > now) list += Slot(it, SlotKind.RISE, f.at(it), label(it), "rise") }
-            f.sunsetOn(start)?.let { if (it > now) list += Slot(it, SlotKind.SET, f.at(it), label(it), "set") }
+            if (sun) f.sunriseOn(start)?.let { if (it > now) list += Slot(it, SlotKind.RISE, f.at(it), label(it), "rise") }
+            if (sun) f.sunsetOn(start)?.let { if (it > now) list += Slot(it, SlotKind.SET, f.at(it), label(it), "set") }
         }
-        return list.sortedBy { it.time }.take(6)
+        return list.sortedBy { it.time }.take(count)
     }
 
     /**

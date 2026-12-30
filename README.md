@@ -26,6 +26,14 @@ New places go to `Spots.kt` (always at the end, the position is the number that 
 ## Battery
 Live mode animates at 15 frames per second (8 or 30 if you choose so) while the wallpaper is visible. In Battery Saver it switches to a still picture updated each minute (or choose always live or always still in the app).
 
+## App
+Three parts: the picture, the places (a new one shows a preview in four moods first; all are free) and the days (days of your own with fireworks, balloons, hearts or snowfall, and switches for the feast days). Settings hold the town for the weather, the unit, the frame rate and the widget. Seven taps on the version open the developer menu.
+
+The widget is edited by a long press on it, or in the settings: 3 to 6 hours, 1 to 3 hours apart, sunrise and sunset, rain or wind, four colours, three grounds, two sizes. Each widget keeps its own look.
+
+`ScreensTest` opens every screen on the computer and keeps pictures in `app/build/screens`.
+Fonts: Pixelify Sans and IBM Plex Sans, SIL Open Font License (see `licenses/`).
+
 ## Build
 Every push to `main` builds `PixelPanorama.apk` with GitHub Actions and attaches it to the release "latest".
 Locally: `gradle assembleRelease` with the Android SDK (platform 35).

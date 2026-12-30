@@ -12,6 +12,18 @@ import java.util.Random
 import java.util.concurrent.Executors
 import kotlin.math.*
 
+/** A place as the app shows it before it is chosen: by day, in the evening, at night, in winter. */
+data class Look(val place: Int, val mood: Int, val own: Set<String> = emptySet()) {
+    val key get() = "$place/$mood/$own"
+    fun input(shift: Double, rows: Int): SceneInput {
+        val hour = doubleArrayOf(13.0, 20.2, 23.0, 14.0)[mood]; val month = intArrayOf(7, 9, 8, 1)[mood]
+        val sun = when (mood) { 0 -> Astro.Sky(42.0, 205.0); 1 -> Astro.Sky(1.5, 246.0); 2 -> Astro.Sky(-28.0, 330.0); else -> Astro.Sky(19.0, 200.0) }
+        val moon = Astro.Moon(if (mood == 2) 34.0 else -20.0, 168.0, .86, true); val winter = mood == 3
+        return SceneInput(hour, 6.5, 20.0, sun, moon, Wx(if (winter) -3.0 else 16.0, if (mood == 2) 1 else 2, if (mood == 2) 14 else 32, 0.0, 0.0, 8.0, 270.0, 30000.0), month, 15, shift, rows, 1L,
+            iceCm = if (winter) 40.0 else 0.0, weekday = 3, place = place, snowDepth = if (winter && Spots.of(place)?.never != true) .4 else 0.0, own = own)
+    }
+}
+
 /** Builds the dotted picture in the background and draws it with the moving parts on top. */
 class SceneRenderer(private val ctx: Context, private val meter: SceneBus.Meter, private val onReady: () -> Unit) {
     private var w = 0; private var h = 0
@@ -42,6 +54,9 @@ class SceneRenderer(private val ctx: Context, private val meter: SceneBus.Meter,
         val shoreY = (Scene.shoreRow(place) + 1) * p
     }
     @Volatile var xOffset = 0.5f
+    /** Shows a place in a mood instead of the chosen one in the weather of now. */
+    @Volatile var look: Look? = null
+    private var builtLook: Look? = null
 
     fun setSize(width: Int, height: Int) {
         if (width == w && height == h) return
@@ -57,9 +72,10 @@ class SceneRenderer(private val ctx: Context, private val meter: SceneBus.Meter,
     /** The place chosen in the app, or the nearest to the phone. */
     private fun place(lat: Double, lon: Double): Int = Prefs.place(ctx).let { if (it < 0) Place.near(lat, lon) else it }
 
-    private fun place(): Int { val f = forecast; val p = Prefs.of(ctx); return place(f?.lat ?: p.getFloat("loc_lat", 46.4985f).toDouble(), f?.lon ?: p.getFloat("loc_lon", 9.8384f).toDouble()) }
+    private fun place(): Int { look?.let { return it.place }; val f = forecast; val p = Prefs.of(ctx); return place(f?.lat ?: p.getFloat("loc_lat", 46.4985f).toDouble(), f?.lon ?: p.getFloat("loc_lon", 9.8384f).toDouble()) }
 
     private fun input(t: Long, cloudShift: Double, rows: Int): SceneInput {
+        look?.let { return it.input(cloudShift, rows) }
         val f = forecast
         val p = Prefs.of(ctx)
         val lat = f?.lat ?: p.getFloat("loc_lat", 46.4985f).toDouble()
@@ -75,7 +91,8 @@ class SceneRenderer(private val ctx: Context, private val meter: SceneBus.Meter,
         return SceneInput(hour, h(f?.sunriseOn(dayStart), 7.8), h(f?.sunsetOn(dayStart), 17.0),
             Astro.sun(t, lat, lon), Astro.moon(t, lat, lon), wx, month, day, cloudShift, rows, t / 3_600_000L,
             if (sim > 0) -1.0 else WeatherRepo.iceCm(ctx, at), cal.get(Calendar.DAY_OF_WEEK), sim > 0, p.getInt("storm_g", 0),
-            at, cal.get(Calendar.YEAR), if (sim > 0) -1.0 else WeatherRepo.snowDepth(ctx, at, wx), lat, launchAt(at, t))
+            at, cal.get(Calendar.YEAR), if (sim > 0) -1.0 else WeatherRepo.snowDepth(ctx, at, wx), lat, launchAt(at, t),
+            Days.on(Days.list(ctx), cal.get(Calendar.YEAR), month, day), Days.off(ctx))
     }
 
     private fun launchAt(place: Int, t: Long) = if (place == Place.STARTPLATZ) WeatherRepo.launch(ctx, t)?.first ?: 0L else 0L
@@ -108,20 +125,20 @@ class SceneRenderer(private val ctx: Context, private val meter: SceneBus.Meter,
     fun draw(canvas: Canvas, now: Long, live: Boolean): Boolean {
         if (w == 0 || h == 0) return false
         if (forecast == null || now - forecastLoadedAt > 5 * 60_000L) reloadForecast()
-        val preview = SceneBus.previewActive(now)
+        val preview = look == null && SceneBus.previewActive(now)
         val t = if (preview) SceneBus.previewAt else now
         val z = Size(place())
         val wind = forecast?.at(t)?.wind ?: 5.0
         val at = if (z.place == Place.ST_MORITZ_LAKE || Place.isPoster(z.place)) now - now % 12_000 else now          // the fine pictures take longer to build: at most every 12 seconds
         val shift = if (live) at / 1000.0 * (0.02 + wind * 0.004) else now / 60_000.0 * 0.6
         val step = if (z.place == Place.ST_MORITZ_LAKE) 2 else 1
-        val key = "${t / 60_000}|${z.place}|${(shift / step).toInt()}|${forecast?.fetchedAt}|${Prefs.simDate(ctx)}|${Prefs.place(ctx)}|${launchAt(z.place, now)}|$preview|$w|$h"
+        val key = "${t / 60_000}|${z.place}|${(shift / step).toInt()}|${forecast?.fetchedAt}|${Prefs.simDate(ctx)}|${Prefs.place(ctx)}|${launchAt(z.place, now)}|$preview|$w|$h|${look?.key}|${Prefs.of(ctx).getInt("days_rev", 0)}"
         if (front == null) {
-            front = buildBitmap(input(t, shift, z.rows), z, null); builtKey = key; builtT = t
+            front = buildBitmap(input(t, shift, z.rows), z, null); builtKey = key; builtT = t; builtLook = look
         } else if (key != builtKey && !building) {
             building = true
-            val jump = abs(t - builtT) > 20 * 60_000L || front?.size?.place != z.place
-            builtT = t
+            val jump = abs(t - builtT) > 20 * 60_000L || front?.size?.place != z.place || builtLook != look
+            builtT = t; builtLook = look
             val inp = input(t, shift, z.rows); val target = back?.bmp
             builtKey = key
             exec.execute {

@@ -1,26 +1,22 @@
 package ch.youen.stmoritz
 
-import android.Manifest
-import android.app.Activity
+import android.annotation.SuppressLint
 import android.app.WallpaperManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Typeface
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
-import android.view.ViewGroup
-import android.widget.Button
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
-import android.widget.ScrollView
 import android.widget.TextView
 import java.text.DateFormat
 import java.util.Date
@@ -31,12 +27,15 @@ class SceneView(ctx: Context) : View(ctx) {
     private val handler = Handler(Looper.getMainLooper())
     private val tick = Runnable { invalidate() }
     private val onBus: () -> Unit = { handler.post { renderer.reloadForecast(); invalidate() } }
+    var look: Look?
+        get() = renderer.look
+        set(v) { renderer.look = v; invalidate() }
     override fun onAttachedToWindow() { super.onAttachedToWindow(); SceneBus.listen(onBus) }
     override fun onDetachedFromWindow() { super.onDetachedFromWindow(); SceneBus.forget(onBus); handler.removeCallbacks(tick); renderer.release() }
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { renderer.setSize(w, h) }
-    fun refresh() { renderer.reloadForecast(); renderer.setSize(width, height); invalidate() }
-    @android.annotation.SuppressLint("ClickableViewAccessibility")
-    override fun onTouchEvent(e: android.view.MotionEvent): Boolean { if (e.action == android.view.MotionEvent.ACTION_DOWN) { renderer.tap(e.x, e.y, System.currentTimeMillis()); return true }; return super.onTouchEvent(e) }
+    fun refresh() { renderer.reloadForecast(); invalidate() }
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: MotionEvent): Boolean { if (e.action == MotionEvent.ACTION_DOWN) { renderer.tap(e.x, e.y, System.currentTimeMillis()); return true }; return super.onTouchEvent(e) }
     override fun onDraw(canvas: Canvas) {
         val t0 = System.nanoTime()
         renderer.draw(canvas, System.currentTimeMillis(), true)
@@ -45,121 +44,80 @@ class SceneView(ctx: Context) : View(ctx) {
     }
 }
 
-class MainActivity : Activity() {
-    private lateinit var status: TextView
-    private lateinit var preview: SceneView
-    private lateinit var placeButton: Button; private lateinit var meter: TextView
-    private val clock = Handler(Looper.getMainLooper())
-    private val measure = object : Runnable { override fun run() { showMeter(); clock.postDelayed(this, 2_000) } }
-    private val ivory = Color.parseColor("#EDE8D5"); private val green = Color.parseColor("#7FCB94"); private val brass = Color.parseColor("#D9A441")
+/** The three parts of the app: the picture, the places, the days. */
+class MainActivity : Screen() {
+    private lateinit var scene: SceneView; private lateinit var places: PlacesPage; private lateinit var days: DaysPage
+    private lateinit var name: TextView; private lateinit var weather: TextView; private lateinit var temp: TextView; private lateinit var set: TextView
+    private val pages = ArrayList<View>(); private val tabs = ArrayList<LinearLayout>()
+    var tab = 0; private set
+    private val onBus: () -> Unit = { runOnUiThread { showStatus() } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val dp = resources.displayMetrics.density
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK); setPadding((20 * dp).toInt(), (12 * dp).toInt(), (20 * dp).toInt(), (20 * dp).toInt()) }
-        fun text(s: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
-            text = s; textSize = size; setTextColor(color); typeface = Typeface.create(Typeface.MONOSPACE, if (bold) Typeface.BOLD else Typeface.NORMAL)
-            setPadding(0, (6 * dp).toInt(), 0, (6 * dp).toInt())
+        if (!Prefs.of(this).getBoolean("intro", false)) { startActivity(Intent(this, IntroActivity::class.java)); finish(); return }
+        val u = ui; scene = SceneView(this)
+        name = u.text("", 24, bold = true); weather = u.text("", 15, Ui.SOFT); temp = u.pixelText("", 34)
+        set = u.button("Als Hintergrund setzen", true) { setWallpaper() }
+        val sheet = u.column(16, u.row(12).apply { addView(u.column(4, name, weather), u.share()); addView(temp) }, set).apply { background = u.shape(Ui.GROUND, 24); setPadding(u.px(20), u.px(20), u.px(20), u.px(36)); isClickable = true }
+        val topBar = u.row(0).apply {
+            setPadding(u.px(20), u.px(12), u.px(20), 0)
+            addView(u.pixelText(getString(R.string.app_name), 21).apply { background = u.shape(Ui.GROUND, 12); setPadding(u.px(14), u.px(10), u.px(14), u.px(10)) }); addView(View(this@MainActivity), u.share(1))
+            addView(u.iconButton(R.drawable.ic_settings, "Einstellungen") { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) })
         }
-        fun button(s: String, onClick: () -> Unit) = Button(this).apply {
-            text = s; isAllCaps = false; setTextColor(Color.BLACK); typeface = Typeface.MONOSPACE
-            background = android.graphics.drawable.GradientDrawable().apply { setColor(green); cornerRadius = 10 * dp }
-            setOnClickListener { onClick() }
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (48 * dp).toInt()).apply { topMargin = (8 * dp).toInt() }
+        inset(topBar, true, false)
+        val picture = FrameLayout(this).apply {
+            addView(topBar, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.TOP))
+            addView(sheet, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM).apply { bottomMargin = -u.px(24) })      // its lower corners hide behind the bar
         }
-        root.addView(text(getString(R.string.app_name).uppercase(), 22f, brass, true))
-        preview = SceneView(this)
-        val ph = (resources.displayMetrics.heightPixels * 0.42f).toInt()
-        val pw = (ph * resources.displayMetrics.widthPixels.toFloat() / resources.displayMetrics.heightPixels).toInt()
-        val frame = LinearLayout(this).apply { gravity = Gravity.CENTER_HORIZONTAL; addView(preview, LinearLayout.LayoutParams(pw, ph)) }
-        root.addView(frame)
-        status = text("", 13f, green)
-        root.addView(status)
-        placeButton = button("") { startActivity(Intent(this, PlacesActivity::class.java)) }
-        root.addView(placeButton)
-        root.addView(button("Als Live Hintergrund setzen") {
-            val i = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
-                .putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(this, SceneWallpaperService::class.java))
-            runCatching { startActivity(i) }.onFailure { startActivity(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)) }
-        })
-        root.addView(button("Standort erlauben") {
-            if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED)
-                requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 1)
-            else requestPermissions(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), 2)
-        })
-        root.addView(button("Wetter jetzt laden") { WeatherWorker.runNow(this); status.text = "Lade Wetter …" })
-
-        root.addView(text("Animation", 15f, ivory, true))
-        val mode = RadioGroup(this)
-        listOf("Automatisch (Stromsparmodus: statisch)", "Immer live", "Immer statisch").forEachIndexed { i, s ->
-            mode.addView(RadioButton(this).apply { text = s; id = 10 + i; setTextColor(ivory); typeface = Typeface.MONOSPACE; buttonTintList = android.content.res.ColorStateList.valueOf(green) })
+        places = PlacesPage(this) { pick(it) }; inset(places.view, true, false)
+        days = DaysPage(this); inset(days.view, true, false)
+        pages += listOf(picture, places.view, days.view)
+        val stack = FrameLayout(this); pages.forEach { stack.addView(it, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
+        val nav = u.row(8).apply { setBackgroundColor(Ui.GROUND); setPadding(u.px(20), u.px(8), u.px(20), u.px(12)); isClickable = true }
+        listOf(R.drawable.ic_image to "Bild", R.drawable.ic_place to "Orte", R.drawable.ic_day to "Tage").forEachIndexed { i, (id, label) ->
+            val t = u.column(4).apply { gravity = Gravity.CENTER; minimumHeight = u.px(56); addView(u.icon(id, Ui.MILD, 20)); addView(u.text(label, 13, Ui.MILD, true).apply { gravity = Gravity.CENTER }, u.lp()); setOnClickListener { show(i) }; u.role(this, "android.widget.Button") }
+            tabs += t; nav.addView(t, u.share())
         }
-        mode.check(10 + Prefs.mode(this))
-        mode.setOnCheckedChangeListener { _, id -> Prefs.of(this).edit().putInt("mode", id - 10).apply(); SceneBus.changed() }
-        root.addView(mode)
-
-        root.addView(text("Bildrate", 15f, ivory, true))
-        val rate = RadioGroup(this)
-        listOf("Sparsam (8 Bilder pro Sekunde)", "Normal (15)", "Flüssig (30, braucht mehr Akku)").forEachIndexed { i, s ->
-            rate.addView(RadioButton(this).apply { text = s; id = 40 + i; setTextColor(ivory); typeface = Typeface.MONOSPACE; buttonTintList = android.content.res.ColorStateList.valueOf(green) })
-        }
-        rate.check(40 + Prefs.of(this).getInt("rate", 1))
-        rate.setOnCheckedChangeListener { _, id -> Prefs.of(this).edit().putInt("rate", id - 40).apply(); SceneBus.app.reset(); SceneBus.wall.reset() }
-        root.addView(rate)
-        meter = text("", 12f, green)
-        root.addView(meter)
-
-        root.addView(text("Datum testen (Ereignisse zeigen sich zu jeder Tageszeit)", 15f, ivory, true))
-        val sim = RadioGroup(this)
-        val sims = listOf(0 to "Heute", 1220 to "20. Dezember", 1231 to "31. Dezember (Feuerwerk)", 128 to "28. Januar (Autos)", 207 to "7. Februar (Pferderennen)",
-            313 to "13. März (Skimarathon)", 328 to "28. März (Ostern 2027)", 623 to "23. Juni (Sankt Hans in Kopenhagen)", 715 to "15. Juli (Segelboote)", 801 to "1. August (Feuerwerk)", 815 to "15. August (Feuerwerk in Italien)", 1015 to "15. Oktober (Lärchen)", 1031 to "31. Oktober (Halloween)", 1206 to "6. Dezember (St. Nikolaus in Fribourg)", 1224 to "24. Dezember (Heiligabend)")
-        sims.forEachIndexed { i, (v, s) -> sim.addView(RadioButton(this).apply { text = s; id = 20 + i; setTextColor(ivory); typeface = Typeface.MONOSPACE; buttonTintList = android.content.res.ColorStateList.valueOf(green) }) }
-        sim.check(20 + sims.indexOfFirst { it.first == Prefs.simDate(this) }.coerceAtLeast(0))
-        sim.setOnCheckedChangeListener { _, id -> Prefs.of(this).edit().putInt("sim", sims[id - 20].first).apply(); SceneBus.changed(); preview.refresh() }
-        root.addView(sim)
-        root.addView(text("Widget: lange auf den Startbildschirm drücken, Widgets, ${getString(R.string.app_name)}.", 12f, green))
-
-        setContentView(ScrollView(this).apply { fitsSystemWindows = true; setBackgroundColor(Color.BLACK); addView(root) })
+        inset(nav, false, true)
+        val over = u.column(0).apply { addView(stack, u.lp(MATCH_PARENT, 0, 1f)); addView(nav, u.lp()) }
+        setContentView(FrameLayout(this).apply { setBackgroundColor(Ui.GROUND); addView(scene, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)); addView(over, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) })
+        show(savedInstanceState?.getInt("tab") ?: 0)
         WeatherWorker.schedule(this)
         if ((WeatherRepo.load(this)?.at(System.currentTimeMillis())?.depth ?: -1.0) < 0) WeatherWorker.runNow(this)       // nothing yet, or from a version without the snow
         SceneBus.listen(onBus)
     }
 
-    private val onBus: () -> Unit = { runOnUiThread { showStatus() } }
-
-    override fun onResume() { super.onResume(); preview.refresh(); showStatus(); clock.post(measure) }
-    override fun onPause() { super.onPause(); clock.removeCallbacks(measure) }
-
-    /** How the phone copes: from this preview and, if it is set, from the wallpaper itself. */
-    private fun showMeter() {
-        fun line(n: String, m: SceneBus.Meter) = if (m.ms == 0.0) "$n: noch nichts gemessen" else "$n: %.1f ms pro Bild, %.0f Bilder/s, neues Bild %.0f ms".format(m.ms, m.fps, m.build)
-        meter.text = "Messung auf deinem Handy\n" + line("Vorschau", SceneBus.app) + "\n" + line("Hintergrund", SceneBus.wall)
+    fun show(i: Int) {
+        tab = i; pages.forEachIndexed { k, v -> v.visibility = if (k == i) View.VISIBLE else View.GONE }
+        scene.visibility = if (i == 0) View.VISIBLE else View.GONE          // draws only while it is seen
+        tabs.forEachIndexed { k, t -> val c = if (k == i) Ui.BRASS else Ui.MILD; t.isSelected = k == i; t.background = ui.touch(ui.shape(if (k == i) Ui.RAISED else Ui.GROUND, 12), 12)
+            (t.getChildAt(0) as ImageView).imageTintList = android.content.res.ColorStateList.valueOf(c); (t.getChildAt(1) as TextView).setTextColor(c) }
+        if (i == 0) { scene.refresh(); showStatus() }; if (i == 1) places.refresh(); if (i == 2) days.refresh()
     }
-    override fun onDestroy() { super.onDestroy(); SceneBus.forget(onBus) }
+    override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("tab", tab) }
+    @Deprecated("Deprecated in Java") override fun onBackPressed() { if (::scene.isInitialized && tab != 0) show(0) else @Suppress("DEPRECATION") super.onBackPressed() }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        Prefs.of(this).edit().putLong("loc_at", 0).apply()
-        WeatherWorker.runNow(this); showStatus()
+    private fun pick(p: Int) {
+        if (p >= 0 && !Opened.has(this, p)) { startActivityForResult(Intent(this, PreviewActivity::class.java).putExtra("place", p), 1); return }
+        Prefs.of(this).edit().putInt("place", p).apply(); SceneBus.changed(); WeatherWorker.runNow(this); show(0)
     }
+    @Deprecated("Deprecated in Java") override fun onActivityResult(request: Int, result: Int, data: Intent?) { @Suppress("DEPRECATION") super.onActivityResult(request, result, data); if (request == 1 && result == RESULT_OK) show(0) }
+
+    private fun setWallpaper() {
+        val i = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(this, SceneWallpaperService::class.java))
+        runCatching { startActivity(i) }.onFailure { runCatching { startActivity(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)) }.onFailure { say("Das geht hier nicht", "Dieses Handy kann keine Live Hintergründe zeigen.") } }
+    }
+
+    override fun onResume() { super.onResume(); if (::scene.isInitialized) show(tab) }
+    override fun onDestroy() { super.onDestroy(); SceneBus.forget(onBus); if (::places.isInitialized) places.close() }
 
     private fun showStatus() {
-        val f = WeatherRepo.load(this)
-        val loc = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        val bg = checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
-        val wx = f?.at(System.currentTimeMillis())
-        status.text = buildString {
-            append(if (f == null) "Noch kein Wetter" else "Wetter: %.0f°, Code %d, Wolken %d%%  (%s)".format(wx!!.temp, wx.code, wx.cloud,
-                DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(f.fetchedAt))))
-            append("\nStandort: ").append(if (!loc) "aus (St. Moritz)" else if (bg) "an, auch im Hintergrund" else "an, nur wenn die App offen ist")
-            if (f != null) append("  %.2f, %.2f".format(f.lat, f.lon))
-            val pl = Prefs.place(this@MainActivity).let { if (it >= 0) it else Place.near(f?.lat ?: 46.5, f?.lon ?: 9.8) }
-            val sd = WeatherRepo.snowDepth(this@MainActivity, pl, wx)
-            placeButton.text = "Ort: " + (if (Prefs.place(this@MainActivity) < 0) "Automatisch, " else "") + Place.names[pl]
-            if (pl == Place.STARTPLATZ) WeatherRepo.launch(this@MainActivity, System.currentTimeMillis())?.let { append("\nNächster Start: ").append(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it.first))).append(", ").append(it.second) }
-            append("\nBild: Wetter in 15 Minuten, ").append(Place.names[pl]).append(if (sd < 0) "" else ", Schnee %.0f cm".format(sd * 100)).append(if (pl == Place.BERGSEE && sd >= 0) " an deinem Standort" else "")
-            val ice = WeatherRepo.iceCm(this@MainActivity, pl)
-            if (pl == Place.BERGSEE || Place.isStMoritz(pl)) append(if (pl == Place.BERGSEE) "\nBergsee: " else "\nSt. Moritzersee: ").append(when { ice < 0 -> "noch unbekannt"; ice == 0.0 -> "offen"; ice < 10 -> "dünnes Eis, ca. %.0f cm (geschätzt)".format(ice); else -> "gefroren, ca. %.0f cm (geschätzt)".format(ice) })
-        }
+        val now = System.currentTimeMillis(); val f = WeatherRepo.load(this); val wx = f?.at(now); val chosen = Prefs.place(this)
+        name.text = Place.names[if (chosen >= 0) chosen else Place.near(f?.lat ?: WeatherRepo.ST_MORITZ_LAT, f?.lon ?: WeatherRepo.ST_MORITZ_LON)]
+        temp.text = if (wx == null) "" else Prefs.degrees(this, wx.temp)
+        weather.text = if (wx == null) "Wetter wird geladen" else "Wetter für ${WeatherRepo.townName(this)}: ${WeatherRepo.words(wx.code)}" + if (now - f.fetchedAt > 2 * 3_600_000L) ", Stand ${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(f.fetchedAt))}" else ""
+        val mine = runCatching { WallpaperManager.getInstance(this).wallpaperInfo?.packageName == packageName }.getOrDefault(false)
+        set.text = if (mine) "Läuft als Hintergrund" else "Als Hintergrund setzen"
+        set.setTextColor(if (mine) Ui.IVORY else Ui.GROUND); set.background = ui.touch(if (mine) ui.shape(Ui.GROUND, 14, Ui.SAGE) else ui.shape(Ui.SAGE))
     }
 }

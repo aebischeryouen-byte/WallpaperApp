@@ -263,24 +263,27 @@ object Scene {
             for (c in mid - half..mid + half) put(tTop - 1 - i, c, if (i == 0 && snowAmt > 0) Px.mul(SNOW, .85) else if (c <= mid) SLATE else SLATE_D)
         }
         put(tTop - 1 - roofH, tx0 + tw / 2, Px.hx("#6A6A6A"))
-        // village church: slim tower with a tall needle spire
+        // village church: slim tower with a needle spire, in scale with the houses
         val ch = X(11)
-        for (r in Y(54) until Y(72)) for (c in ch - 1..ch) put(r, c, Px.mul(FACADE, if (c == ch) .66 else .55))
-        val spireTop = Y(41); val spireBase = Y(54)
-        for (r in spireTop until spireBase) { put(r, ch, SLATE_D); if (r > spireTop + (spireBase - spireTop) / 2) put(r, ch - 1, SLATE) }
+        val chTop = Y(62); val chBase = Y(73)
+        for (r in chTop until chBase) for (c in ch - 1..ch) put(r, c, Px.mul(plaster[2], if (c == ch) .62 else .74))
+        val spireTop = Y(53)
+        for (r in spireTop until chTop) { put(r, ch, SLATE_D); if (r >= chTop - 3) put(r, ch - 1, SLATE) }
         put(spireTop - 1, ch, if (night) BRASS else Px.hx("#B08A3A"))
-        put(Y(56), ch - 1, if (night) Px.mix(IVORY, WARM, .3) else IVORY)          // clock face
-        win(Y(60), ch, 998); win(Y(65), ch - 1, 996)
-        // leaning tower: square, leaning to the right, with a low cap and belfry openings
-        val lt = X(34); val ltTop = Y(61); val ltBase = Y(73)
+        put(chTop + 1, ch - 1, if (night) Px.mix(IVORY, WARM, .3) else IVORY)                    // clock face
+        put(chTop + 3, ch, Px.hx("#1A1612"))                                                     // belfry opening
+        win(chTop + 6, ch - 1, 996)
+        // leaning tower: short and square, leaning a little to the right, low pyramid cap
+        val lt = X(34); val ltBase = Y(74); val ltTop = ltBase - 8
         for (r in ltTop until ltBase) {
-            val off = (ltBase - r) / 4
-            for (c in lt + off until lt + off + 3) put(r, c, Px.mul(Px.hx("#8E8576"), if (c == lt + off) .7 else .58))
-            if (r == ltTop + 2) put(r, lt + off + 1, Px.hx("#1A1612"))
+            val off = if (r < ltTop + 4) 1 else 0
+            for (c in lt + off until lt + off + 3) put(r, c, Px.mul(Px.hx("#9A9080"), if (c == lt + off + 2) .5 else .64))
         }
-        val capOff = (ltBase - ltTop) / 4
-        for (c in lt + capOff - 1..lt + capOff + 3) put(ltTop - 1, c, Px.hx("#6E5040"))
-        put(ltTop - 2, lt + capOff + 1, Px.hx("#6E5040"))
+        put(ltTop + 1, lt + 2, Px.hx("#1A1612")); put(ltTop + 1, lt + 1, Px.hx("#2A241E"))          // belfry openings
+        for (c in lt..lt + 4) put(ltTop - 1, c, if (c == lt || c == lt + 4) Px.hx("#5A4236") else Px.hx("#6E5040"))
+        for (c in lt + 1..lt + 3) put(ltTop - 2, c, Px.hx("#6E5040"))
+        put(ltTop - 3, lt + 2, Px.hx("#6E5040"))
+        if (snowAmt > 0) { put(ltTop - 2, lt + 1, Px.mul(SNOW, .9)); put(ltTop - 3, lt + 2, Px.mul(SNOW, .9)) }
         // the village continues along the right shore
         val rb = Random(5)
         var dx = 42

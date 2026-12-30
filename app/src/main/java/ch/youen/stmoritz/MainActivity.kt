@@ -112,7 +112,7 @@ class MainActivity : Activity() {
 
         setContentView(ScrollView(this).apply { setBackgroundColor(Color.BLACK); addView(root) })
         WeatherWorker.schedule(this)
-        if (WeatherRepo.load(this) == null) WeatherWorker.runNow(this)
+        if ((WeatherRepo.load(this)?.at(System.currentTimeMillis())?.depth ?: -1.0) < 0) WeatherWorker.runNow(this)       // nothing yet, or from a version without the snow
         SceneBus.listen(onBus)
     }
 
@@ -138,10 +138,10 @@ class MainActivity : Activity() {
             append("\nStandort: ").append(if (!loc) "aus (St. Moritz)" else if (bg) "an, auch im Hintergrund" else "an, nur wenn die App offen ist")
             if (f != null) append("  %.2f, %.2f".format(f.lat, f.lon))
             val pl = Prefs.place(this@MainActivity).let { if (it >= 0) it else Place.near(f?.lat ?: 46.5, f?.lon ?: 9.8) }
-            val sd = WeatherRepo.snowDepth(this@MainActivity, pl)
-            append("\nBild: ").append(Place.names[pl]).append(if (sd < 0) "" else ", Schnee %.0f cm".format(sd * 100))
-            val ice = WeatherRepo.iceCm(this@MainActivity)
-            append("\nSt. Moritzersee: ").append(when { ice < 0 -> "noch unbekannt"; ice == 0.0 -> "offen"; ice < 10 -> "dünnes Eis, ca. %.0f cm (geschätzt)".format(ice); else -> "gefroren, ca. %.0f cm (geschätzt)".format(ice) })
+            val sd = WeatherRepo.snowDepth(this@MainActivity, pl, wx)
+            append("\nBild: ").append(Place.names[pl]).append(if (sd < 0) "" else ", Schnee %.0f cm".format(sd * 100)).append(if (pl == Place.BERGSEE && sd >= 0) " an deinem Standort" else "")
+            val ice = WeatherRepo.iceCm(this@MainActivity, pl)
+            if (pl == Place.BERGSEE || Place.isStMoritz(pl)) append(if (pl == Place.BERGSEE) "\nBergsee: " else "\nSt. Moritzersee: ").append(when { ice < 0 -> "noch unbekannt"; ice == 0.0 -> "offen"; ice < 10 -> "dünnes Eis, ca. %.0f cm (geschätzt)".format(ice); else -> "gefroren, ca. %.0f cm (geschätzt)".format(ice) })
         }
     }
 }

@@ -36,28 +36,13 @@ class LakeView(private val g: Grid) {
     private fun ry(y: Int) = gy(y.toDouble()).roundToInt()
 
     // ---- noise that has no grid: the same place always gives the same value
-    private fun hs(x: Int, y: Int, k: Int): Double { var h = x * 374761393 + y * 668265263 + k * 1274126177; h = (h xor (h ushr 13)) * 1274126177; h = h xor (h ushr 16); return (h and 0x7fffffff) / 2147483647.0 }
-    private fun vn(x: Double, y: Double, k: Int): Double {
-        val x0 = floor(x); val y0 = floor(y); val tx = (x - x0).let { it * it * (3 - 2 * it) }; val ty = (y - y0).let { it * it * (3 - 2 * it) }
-        val xi = x0.toInt(); val yi = y0.toInt()
-        return (hs(xi, yi, k) * (1 - tx) + hs(xi + 1, yi, k) * tx) * (1 - ty) + (hs(xi, yi + 1, k) * (1 - tx) + hs(xi + 1, yi + 1, k) * tx) * ty
-    }
-    private fun fbm(x: Double, y: Double, k: Int): Double {
-        val x1 = (x * .8 + y * .6) * 2.03 + 17; val y1 = (y * .8 - x * .6) * 2.03; val x2 = (x1 * .8 + y1 * .6) * 2.07; val y2 = (y1 * .8 - x1 * .6) * 2.07 + 5
-        return .54 * vn(x * .96 + y * .28, y * .96 - x * .28, k) + .29 * vn(x1, y1, k + 1) + .17 * vn(x2, y2, k + 2)
-    }
+    private fun hs(x: Int, y: Int, k: Int) = Noise.hash(x, y, k)
+    private fun vn(x: Double, y: Double, k: Int) = Noise.soft(x, y, k)
+    private fun fbm(x: Double, y: Double, k: Int) = Noise.clouds(x, y, k)
 
-    /** A line through points of the photo: x, y, x, y ... */
-    private class Line(private vararg val p: Int) {
-        fun at(x: Double): Double {
-            if (x <= p[0]) return p[1].toDouble()
-            var i = 2; while (i < p.size) { if (x <= p[i]) { val t = (x - p[i - 2]) / (p[i] - p[i - 2]); return p[i - 1] + (p[i + 1] - p[i - 1]) * t }; i += 2 }
-            return p[p.size - 1].toDouble()
-        }
-    }
-    private val farTop = Line(-110, 562, 0, 528, 110, 490, 200, 468, 420, 440, 620, 395, 760, 335, 880, 280, 1000, 228, 1160, 170, 1320, 128, 1500, 92, 1640, 66, 1720, 72, 1800, 94, 1900, 112, 2010, 150)
-    private val woodTop = Line(-110, 592, 0, 572, 150, 540, 330, 502, 560, 487, 780, 490, 920, 500, 990, 515, 1100, 492, 1220, 482, 1330, 446, 1420, 440, 1560, 392, 1700, 338, 1900, 262, 2010, 230)
-    private val townTop = Line(-110, 852, 0, 850, 230, 800, 330, 764, 480, 752, 560, 792, 700, 790, 742, 650, 770, 616, 960, 606, 1250, 590, 1480, 604, 1600, 640, 1680, 720, 1760, 800, 1850, 850, 2010, 880)
+    private val farTop = Outline(-110, 562, 0, 528, 110, 490, 200, 468, 420, 440, 620, 395, 760, 335, 880, 280, 1000, 228, 1160, 170, 1320, 128, 1500, 92, 1640, 66, 1720, 72, 1800, 94, 1900, 112, 2010, 150)
+    private val woodTop = Outline(-110, 592, 0, 572, 150, 540, 330, 502, 560, 487, 780, 490, 920, 500, 990, 515, 1100, 492, 1220, 482, 1330, 446, 1420, 440, 1560, 392, 1700, 338, 1900, 262, 2010, 230)
+    private val townTop = Outline(-110, 852, 0, 850, 230, 800, 330, 764, 480, 752, 560, 792, 700, 790, 742, 650, 770, 616, 960, 606, 1250, 590, 1480, 604, 1600, 640, 1680, 720, 1760, 800, 1850, 850, 2010, 880)
     // the lit ski run, from its top down to where it goes behind the wood
     private val run = arrayOf(1004 to 226, 985 to 262, 955 to 300, 915 to 338, 880 to 372, 845 to 402, 800 to 430, 750 to 452, 700 to 472, 650 to 492)
 

@@ -23,6 +23,7 @@ import kotlin.coroutines.resume
 data class Wx(
     val temp: Double, val code: Int, val cloud: Int, val precip: Double, val snow: Double,
     val wind: Double, val windDir: Double, val vis: Double,
+    val depth: Double = -1.0,      // snow on the ground in m where the phone is; -1 if not known
 )
 
 class Forecast(
@@ -52,12 +53,12 @@ class Forecast(
             fun arr(k: String) = h.optJSONArray(k)
             val temp = arr("temperature_2m"); val code = arr("weather_code"); val cloud = arr("cloud_cover")
             val pr = arr("precipitation"); val sn = arr("snowfall"); val ws = arr("wind_speed_10m")
-            val wd = arr("wind_direction_10m"); val vis = arr("visibility")
+            val wd = arr("wind_direction_10m"); val vis = arr("visibility"); val dep = arr("snow_depth")
             val times = LongArray(t.length()) { t.getLong(it) * 1000 }
             val hours = List(t.length()) { i ->
                 Wx(temp?.optDouble(i, 0.0) ?: 0.0, code?.optInt(i, 0) ?: 0, cloud?.optInt(i, 0) ?: 0,
                     pr?.optDouble(i, 0.0) ?: 0.0, sn?.optDouble(i, 0.0) ?: 0.0, ws?.optDouble(i, 0.0) ?: 0.0,
-                    wd?.optDouble(i, 0.0) ?: 0.0, vis?.optDouble(i, 20000.0) ?: 20000.0)
+                    wd?.optDouble(i, 0.0) ?: 0.0, vis?.optDouble(i, 20000.0) ?: 20000.0, if (dep == null || dep.isNull(i)) -1.0 else dep.optDouble(i, -1.0))
             }
             val c = o.getJSONObject("current")
             val cAt = c.getLong("time") * 1000
@@ -65,7 +66,7 @@ class Forecast(
             while (near + 1 < times.size && times[near + 1] <= cAt) near++
             val current = Wx(c.optDouble("temperature_2m", 0.0), c.optInt("weather_code", 0), c.optInt("cloud_cover", 0),
                 c.optDouble("precipitation", 0.0), c.optDouble("snowfall", 0.0), c.optDouble("wind_speed_10m", 0.0),
-                c.optDouble("wind_direction_10m", 0.0), hours.getOrNull(near)?.vis ?: 20000.0)
+                c.optDouble("wind_direction_10m", 0.0), hours.getOrNull(near)?.vis ?: 20000.0, if (c.isNull("snow_depth")) hours.getOrNull(near)?.depth ?: -1.0 else c.optDouble("snow_depth", -1.0))
             val d = o.getJSONObject("daily")
             val sr = d.getJSONArray("sunrise"); val ss = d.getJSONArray("sunset")
             Forecast(lat, lon, fetchedAt, current, cAt, times, hours,
@@ -133,8 +134,8 @@ object WeatherRepo {
         val (lat, lon) = location(ctx)
         val url = String.format(Locale.US,
             "https://api.open-meteo.com/v1/forecast?latitude=%.3f&longitude=%.3f" +
-                "&current=temperature_2m,weather_code,cloud_cover,precipitation,snowfall,wind_speed_10m,wind_direction_10m" +
-                "&hourly=temperature_2m,weather_code,cloud_cover,precipitation,snowfall,wind_speed_10m,wind_direction_10m,visibility" +
+                "&current=temperature_2m,weather_code,cloud_cover,precipitation,snowfall,wind_speed_10m,wind_direction_10m,snow_depth" +
+                "&hourly=temperature_2m,weather_code,cloud_cover,precipitation,snowfall,wind_speed_10m,wind_direction_10m,visibility,snow_depth" +
                 "&daily=sunrise,sunset&timezone=auto&timeformat=unixtime&forecast_days=2", lat, lon)
         val con = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000; readTimeout = 15_000
@@ -180,33 +181,29 @@ object WeatherRepo {
     }
 
     /**
-     * Ice on Lake St. Moritz, estimated once a day from the real daily mean temperatures there
-     * (last 92 days, Open-Meteo). The lake first has to give off heat, then ice grows by Stefan's law
+     * Ice on Lake St. Moritz and on the invented lake where the phone is, estimated twice a day from the real daily mean
+     * temperatures there (last 92 days, Open-Meteo). A lake first has to give off heat, then ice grows by Stefan's law
      * and melts on warm days. No official source publishes the ice state as data.
      */
     suspend fun refreshIce(ctx: Context) = withContext(Dispatchers.IO) {
         val p = Prefs.of(ctx)
-        if (System.currentTimeMillis() - p.getLong("ice_at", 0) < 12 * 3_600_000L) return@withContext
-        val url = "https://api.open-meteo.com/v1/forecast?latitude=$ST_MORITZ_LAT&longitude=$ST_MORITZ_LON" +
-            "&daily=temperature_2m_mean&past_days=92&forecast_days=1&timezone=Europe%2FZurich"
-        val con = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 15_000; readTimeout = 15_000 }
-        try {
-            if (con.responseCode != 200) return@withContext
-            val temps = JSONObject(con.inputStream.bufferedReader().readText()).getJSONObject("daily").getJSONArray("temperature_2m_mean")
-            var cold = 0.0; var ice = 0.0
-            for (i in 0 until temps.length()) {
-                if (temps.isNull(i)) continue
-                val t = temps.getDouble(i)
-                if (ice <= 0) {
-                    cold = if (t < 0) cold - t else maxOf(0.0, cold - t * 0.5)
-                    if (cold > 80 && t < 0) ice = 0.5
-                } else {
-                    ice = if (t < 0) kotlin.math.sqrt(ice * ice + 2.2 * 2.2 * -t) else maxOf(0.0, ice - 0.6 * t)
-                    if (ice <= 0) cold = 40.0
-                }
-            }
-            p.edit().putFloat("ice_cm", ice.toFloat()).putLong("ice_at", System.currentTimeMillis()).apply()
-        } finally { con.disconnect() }
+        val lat = p.getFloat("wx_lat", ST_MORITZ_LAT.toFloat()); val lon = p.getFloat("wx_lon", ST_MORITZ_LON.toFloat())
+        val moved = !p.contains("ice_here_cm") || kotlin.math.abs(lat - p.getFloat("ice_lat", 0f)) > .15f || kotlin.math.abs(lon - p.getFloat("ice_lon", 0f)) > .2f
+        if (!moved && System.currentTimeMillis() - p.getLong("ice_at", 0) < 12 * 3_600_000L) return@withContext
+        fun means(la: Double, lo: Double): List<Double?>? {
+            val url = String.format(Locale.US, "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f", la, lo) + "&daily=temperature_2m_mean&past_days=92&forecast_days=1&timezone=auto"
+            val con = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 15_000; readTimeout = 15_000 }
+            try {
+                if (con.responseCode != 200) return null
+                val t = JSONObject(con.inputStream.bufferedReader().readText()).getJSONObject("daily").getJSONArray("temperature_2m_mean")
+                return List(t.length()) { if (t.isNull(it)) null else t.getDouble(it) }
+            } finally { con.disconnect() }
+        }
+        // the big lake needs more cold days before it freezes than the small one
+        val big = means(ST_MORITZ_LAT, ST_MORITZ_LON) ?: return@withContext
+        val small = means(lat.toDouble(), lon.toDouble()) ?: return@withContext
+        p.edit().putFloat("ice_cm", Ice.grow(big, 80.0).toFloat()).putFloat("ice_here_cm", Ice.grow(small, 40.0).toFloat())
+            .putFloat("ice_lat", lat).putFloat("ice_lon", lon).putLong("ice_at", System.currentTimeMillis()).apply()
     }
 
     /** The NOAA geomagnetic storm level now (G0 to G5), for the aurora. */
@@ -238,9 +235,13 @@ object WeatherRepo {
         } finally { con.disconnect() }
     }
 
-    /** Snow depth in m at a place, or -1 if not known yet. */
-    fun snowDepth(ctx: Context, at: Int): Double = Prefs.of(ctx).let { val place = if (at == Place.ST_MORITZ_LAKE) Place.ST_MORITZ else at; if (it.getLong("snow_at", 0) == 0L || !it.contains("snow_$place")) -1.0 else it.getFloat("snow_$place", 0f).toDouble() }
+    /** Snow depth in m at a place, or -1 if not known yet. The invented lake has the snow of the place where the phone is. */
+    fun snowDepth(ctx: Context, at: Int, here: Wx?): Double {
+        if (at == Place.BERGSEE) return here?.depth ?: -1.0
+        val p = Prefs.of(ctx); val place = if (at == Place.ST_MORITZ_LAKE) Place.ST_MORITZ else at
+        return if (p.getLong("snow_at", 0) == 0L || !p.contains("snow_$place")) -1.0 else p.getFloat("snow_$place", 0f).toDouble()
+    }
 
-    /** Estimated ice in cm, or -1 if not known yet. */
-    fun iceCm(ctx: Context): Double = Prefs.of(ctx).let { if (it.getLong("ice_at", 0) == 0L) -1.0 else it.getFloat("ice_cm", 0f).toDouble() }
+    /** Estimated ice in cm on the lake of a place, or -1 if not known yet. */
+    fun iceCm(ctx: Context, at: Int): Double { val k = if (at == Place.BERGSEE) "ice_here_cm" else "ice_cm"; val p = Prefs.of(ctx); return if (p.getLong("ice_at", 0) == 0L || !p.contains(k)) -1.0 else p.getFloat(k, 0f).toDouble() }
 }

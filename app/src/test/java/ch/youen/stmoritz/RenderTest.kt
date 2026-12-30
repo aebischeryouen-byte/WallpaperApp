@@ -16,7 +16,7 @@ class RenderTest {
     private fun draw(dir: String, name: String, t: Long, hour: Double, wx: Wx, month: Int, day: Int, place: Int = Place.ST_MORITZ, ice: Double = -1.0, snowD: Double = -1.0) {
         val w = 720; val h = 1560; val p = w / Scene.view(place).toDouble()
         val rows = Math.ceil(h / p).toInt()
-        val inp = SceneInput(hour, 8.2, 16.8, Astro.sun(t, lat, lon), Astro.moon(t, lat, lon), wx, month, day, 0.0, rows, t / 3_600_000L, ice, 1, false, 0, place, 2027, snowD)
+        val inp = SceneInput(hour, 8.2, 16.8, Astro.sun(t, lat, lon), Astro.moon(t, lat, lon), wx, month, day, 0.0, rows, t / 3_600_000L, ice, 1, false, 0, place, 2027, snowD, lat)
         val res = Scene.build(inp)
         val sb = StringBuilder()
         sb.append("${res.cols} ${res.rows} ${res.dyn.cars} ${res.dyn.track.joinToString(",")} ${res.dyn.precip}\n")
@@ -74,5 +74,27 @@ class RenderTest {
         real("8_heute_abend", at(2026, 12, 30, 17, 25), 17.4, clear, 12.0, .48)
         real("9_abendrot_august", at(2027, 8, 10, 20, 35), 20.6, warm, 0.0, 0.0)
         real("7_schneefall", at(2027, 1, 20, 14, 0), 14.0, snow, 20.0, .6)
+    }
+
+    private fun berg(name: String, t: Long, wx: Wx, ice: Double, snowD: Double) {
+        val c = Calendar.getInstance(TimeZone.getTimeZone("Europe/Zurich")).apply { timeInMillis = t }
+        draw("berg", name, t, c.get(Calendar.HOUR_OF_DAY) + c.get(Calendar.MINUTE) / 60.0, wx, c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH), Place.BERGSEE, ice, snowD)
+    }
+    @Test fun mountainLake() {
+        File("build/berg").deleteRecursively()
+        val cloudy = Wx(4.0, 3, 70, 0.0, 0.0, 8.0, 240.0, 20000.0); val storm = Wx(16.0, 95, 100, 3.0, 0.0, 20.0, 250.0, 8000.0)
+        berg("1_sommer_mittag", at(2027, 7, 15, 13, 0), summer, 0.0, 0.0)
+        berg("2_abendrot", at(2027, 8, 10, 20, 25), summer, 0.0, 0.0)
+        berg("3_nacht_mond", at(2027, 6, 18, 23, 30), clear.copy(temp = 14.0), 0.0, 0.0)
+        berg("4_heute_ohne_schnee", at(2026, 12, 30, 14, 30), cloudy, 0.0, 0.0)
+        berg("5_winter_schnee", at(2027, 1, 20, 11, 0), sunny, 0.0, .2)
+        berg("6_winter_abend", at(2026, 12, 20, 17, 10), sunny, 14.0, .2)
+        berg("7_oktober", at(2027, 10, 14, 10, 0), summer, 0.0, 0.0)
+        berg("8_gewitter", at(2027, 7, 15, 16, 0), storm, 0.0, 0.0)
+        berg("a_eis_ohne_schnee", at(2027, 1, 12, 13, 0), sunny, 8.0, 0.0)
+        berg("b_wenig_schnee_schollen", at(2026, 12, 14, 12, 0), cloudy.copy(temp = -1.0), 2.0, .01)
+        berg("c_mai", at(2027, 5, 12, 9, 30), summer, 0.0, 0.0)
+        berg("d_nebel", at(2026, 11, 12, 11, 0), fog, 0.0, 0.0)
+        berg("9_schneefall_nacht", at(2027, 1, 20, 21, 0), snow, 14.0, .2)
     }
 }

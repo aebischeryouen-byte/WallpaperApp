@@ -71,10 +71,11 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
         val sim = Prefs.simDate(ctx)
         val month = if (sim > 0) sim / 100 else cal.get(Calendar.MONTH) + 1
         val day = if (sim > 0) sim % 100 else cal.get(Calendar.DAY_OF_MONTH)
+        val at = place(lat, lon); val wx = f?.at(t)
         return SceneInput(hour, h(f?.sunriseOn(dayStart), 7.8), h(f?.sunsetOn(dayStart), 17.0),
-            Astro.sun(t, lat, lon), Astro.moon(t, lat, lon), f?.at(t), month, day, cloudShift, rows, t / 3_600_000L,
-            if (sim > 0) -1.0 else WeatherRepo.iceCm(ctx), cal.get(Calendar.DAY_OF_WEEK), sim > 0, p.getInt("storm_g", 0),
-            place(lat, lon), cal.get(Calendar.YEAR), if (sim > 0) -1.0 else WeatherRepo.snowDepth(ctx, place(lat, lon)))
+            Astro.sun(t, lat, lon), Astro.moon(t, lat, lon), wx, month, day, cloudShift, rows, t / 3_600_000L,
+            if (sim > 0) -1.0 else WeatherRepo.iceCm(ctx, at), cal.get(Calendar.DAY_OF_WEEK), sim > 0, p.getInt("storm_g", 0),
+            at, cal.get(Calendar.YEAR), if (sim > 0) -1.0 else WeatherRepo.snowDepth(ctx, at, wx), lat)
     }
 
     private fun buildBitmap(inp: SceneInput, z: Size, into: Bitmap?): Frame {
@@ -83,10 +84,10 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
         val c = Canvas(bmp); c.drawColor(Color.BLACK)
         val pp = z.p; val rd = pp * 0.4f
         val pt = Paint(Paint.ANTI_ALIAS_FLAG)
-        if (z.place == Place.ST_MORITZ_LAKE) {
-            // between the fine dots the picture shines through softly, so it looks almost like a photo
+        if (z.place == Place.ST_MORITZ_LAKE || z.place == Place.BERGSEE) {
+            // between the fine dots the picture shines through softly, so it looks almost like a photo; the coarse ones sit on tiles
             val small = Bitmap.createBitmap(IntArray(res.cols * res.rows) { Px.mul(res.color[it], .74) or (0xFF shl 24) }, res.cols, res.rows, Bitmap.Config.ARGB_8888)
-            c.drawBitmap(small, null, android.graphics.RectF(0f, 0f, res.cols * z.p, res.rows * z.p), Paint(Paint.FILTER_BITMAP_FLAG))
+            c.drawBitmap(small, null, android.graphics.RectF(0f, 0f, res.cols * z.p, res.rows * z.p), if (z.place == Place.BERGSEE) null else Paint(Paint.FILTER_BITMAP_FLAG))
         }
         for (r in 0 until res.rows) for (col in 0 until res.cols) {
             val i = r * res.cols + col

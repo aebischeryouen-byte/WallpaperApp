@@ -55,7 +55,7 @@ class MotionTest {
         this.place = place
         val c = Calendar.getInstance(TimeZone.getTimeZone("Europe/Zurich")).apply { timeInMillis = t }
         val hour = c.get(Calendar.HOUR_OF_DAY) + c.get(Calendar.MINUTE) / 60.0
-        return SceneInput(hour, 8.0, 16.9, Astro.sun(t, lat, lon), Astro.moon(t, lat, lon), wx, m, d, 0.0, Math.ceil(H / p.toDouble()).toInt(), t / 3_600_000L, ice, 1, sim, storm, place, 2027, snowD)
+        return SceneInput(hour, 8.0, 16.9, Astro.sun(t, lat, lon), Astro.moon(t, lat, lon), wx, m, d, 0.0, Math.ceil(H / p.toDouble()).toInt(), t / 3_600_000L, ice, 1, sim, storm, place, 2027, snowD, lat)
     }
     /** n frames from offset a, one every step ms, within the cycle that starts after t. */
     private fun span(t: Long, cycle: Long, a: Long, step: Long, n: Int) = List(n) { t / cycle * cycle + cycle + a + it * step }
@@ -142,5 +142,22 @@ class MotionTest {
         val eve = at(2026, 12, 30, 17, 0)
         frames("re_lifteve", inp(eve, clear, 12, 30, L, false, snowD = .48, ice = 12.0), List(6) { eve + it * 45_000L })
         frames("re_plane", inp(ev, clear, 12, 12, L, false, snowD = .4, ice = 0.0), span(ev, 420_000, 9000, 1000, 3))
+    }
+
+    @Test fun mountainLake() {
+        val L = Place.BERGSEE; val day = at(2027, 7, 15, 14, 0); val nt = at(2027, 6, 18, 23, 30); val win = at(2027, 1, 20, 14, 0); val ev = at(2026, 12, 20, 17, 20); val mild = clear.copy(temp = 15.0)
+        frames("be_train", inp(day, summer, 7, 15, L, snowD = 0.0, ice = 0.0), span(day, 160_000, 2_000, 2_000, 6))
+        frames("be_train2", inp(ev, sunny, 12, 20, L, false, snowD = .2, ice = 0.0), span(ev, 160_000, 82_000, 2_400, 5))
+        frames("be_lake", inp(day, summer, 7, 15, L, snowD = 0.0, ice = 0.0), List(5) { day / 160_000 * 160_000 + 60_000 + it * 7_300L })
+        frames("be_sky", inp(day, summer, 7, 15, L, snowD = 0.0, ice = 0.0), List(4) { day / 210_000 * 210_000 + 30_000 + it * 9_000L })
+        frames("be_night", inp(nt, mild, 6, 18, L, false, snowD = 0.0, ice = 0.0), List(4) { nt + it * 700L })
+        frames("be_ice", inp(win, sunny, 1, 20, L, false, snowD = .2, ice = 20.0), List(4) { win + it * 900L })
+        frames("be_dragon", inp(nt, mild, 6, 18, L, false, snowD = 0.0, ice = 0.0), List(5) { nt + it * 300L }, rare = List(5) { 1_500L + it * 2_000L })
+        frames("be_nessie", inp(day, summer, 7, 15, L, snowD = 0.0, ice = 0.0), List(2) { day + it * 300L }, rare = List(2) { 1_300L + it * 4_000L })
+        frames("be_storm", inp(day, storm, 7, 15, L, false, snowD = 0.0, ice = 0.0), List(2) { day + it * 100L }, day)
+        frames("be_fire", inp(at(2027, 8, 1, 22, 0), mild, 8, 1, L, snowD = 0.0, ice = 0.0), List(3) { at(2027, 8, 1, 22, 0) + it * 600L })
+        frames("be_hallo", inp(at(2027, 10, 31, 20, 0), clear, 10, 31, L, snowD = 0.0, ice = 0.0), List(2) { at(2027, 10, 31, 20, 0) + it * 600L })
+        frames("be_easter", inp(at(2027, 3, 28, 11, 0), summer, 3, 28, L, snowD = 0.0, ice = 0.0), List(2) { at(2027, 3, 28, 11, 0) / 40_000 * 40_000 + 6_000 + it * 300L })
+        frames("be_santa", inp(at(2026, 12, 24, 19, 0), clear, 12, 24, L, snowD = .1, ice = 0.0), List(2) { at(2026, 12, 24, 19, 0) / 45_000 * 45_000 + 7_000 + it * 300L })
     }
 }

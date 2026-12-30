@@ -16,7 +16,7 @@ class SceneWallpaperService : WallpaperService() {
 
     inner class SceneEngine : Engine() {
         private val handler = Handler(Looper.getMainLooper())
-        private val renderer = SceneRenderer(this@SceneWallpaperService, SceneBus.wall) { schedule(0) }
+        private val renderer = SceneRenderer(this@SceneWallpaperService, SceneBus.wall) { if (!live()) schedule(0) }
         private var visible = false
         private val power by lazy { getSystemService(PowerManager::class.java) }
         private val frame = Runnable { drawFrame() }

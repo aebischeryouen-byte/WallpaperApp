@@ -26,7 +26,7 @@ class PlacesActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val dp = resources.displayMetrics.density; fun px(v: Int) = (v * dp).toInt()
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(14), px(36), px(14), px(24)) }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(14), px(8), px(14), px(24)) }
         fun title(s: String, size: Float) = TextView(this).apply { text = s; textSize = size; setTextColor(brass); typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD); setPadding(px(4), px(16), 0, px(6)) }
         val now = Prefs.place(this)
         fun choose(p: Int) { Prefs.of(this).edit().putInt("place", p).apply(); SceneBus.changed(); WeatherWorker.runNow(this); finish() }
@@ -57,7 +57,7 @@ class PlacesActivity : Activity() {
                 root.addView(row)
             }
         }
-        setContentView(ScrollView(this).apply { setBackgroundColor(Color.BLACK); addView(root) })
+        setContentView(ScrollView(this).apply { fitsSystemWindows = true; setBackgroundColor(Color.BLACK); addView(root) })
         // painted once a month and kept, one after the other in the background
         for ((p, image) in pictures) exec.execute {
             val b = runCatching { picture(p) }.getOrNull() ?: return@execute

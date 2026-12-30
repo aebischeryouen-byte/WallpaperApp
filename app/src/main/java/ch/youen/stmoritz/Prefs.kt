@@ -28,8 +28,11 @@ object SceneBus {
     const val PREVIEW_MS = 6_000L
 
     /** Measured on this phone: how long a picture takes to draw, how many a second, how long a new background takes to paint. */
-    class Meter { var ms = 0.0; var fps = 0.0; var build = 0.0; private var last = 0L
-        fun frame(startNs: Long) { val now = System.nanoTime(); val d = (now - startNs) / 1e6; ms = if (ms == 0.0) d else ms * .95 + d * .05; if (last != 0L && now - last < 1_000_000_000L) { val f = 1e9 / (now - last); fps = if (fps == 0.0) f else fps * .95 + f * .05 }; last = now } }
+    class Meter { var ms = 0.0; var build = 0.0; private var last = 0L; private var gap = 0.0
+        /** From the mean time between pictures: the mean of the rates would count a single early picture far too much. */
+        val fps get() = if (gap == 0.0) 0.0 else 1000 / gap
+        fun reset() { gap = 0.0; last = 0L }
+        fun frame(startNs: Long) { val now = System.nanoTime(); val d = (now - startNs) / 1e6; ms = if (ms == 0.0) d else ms * .95 + d * .05; if (last != 0L && now - last < 1_000_000_000L) { val g = (now - last) / 1e6; gap = if (gap == 0.0) g else gap * .95 + g * .05 }; last = now } }
     val wall = Meter(); val app = Meter()
 
     private val listeners = CopyOnWriteArrayList<() -> Unit>()

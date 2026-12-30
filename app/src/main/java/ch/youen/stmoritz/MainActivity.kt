@@ -41,7 +41,7 @@ class SceneView(ctx: Context) : View(ctx) {
         val t0 = System.nanoTime()
         renderer.draw(canvas, System.currentTimeMillis(), true)
         SceneBus.app.frame(t0)
-        handler.removeCallbacks(tick); handler.postDelayed(tick, (Prefs.frameMs(context) - (System.nanoTime() - t0) / 1_000_000).coerceAtLeast(4))
+        handler.removeCallbacks(tick); handler.postDelayed(tick, (Prefs.frameMs(context) - 10 - (System.nanoTime() - t0) / 1_000_000).coerceAtLeast(4))
     }
 }
 
@@ -56,7 +56,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val dp = resources.displayMetrics.density
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK); setPadding((20 * dp).toInt(), (36 * dp).toInt(), (20 * dp).toInt(), (20 * dp).toInt()) }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK); setPadding((20 * dp).toInt(), (12 * dp).toInt(), (20 * dp).toInt(), (20 * dp).toInt()) }
         fun text(s: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
             text = s; textSize = size; setTextColor(color); typeface = Typeface.create(Typeface.MONOSPACE, if (bold) Typeface.BOLD else Typeface.NORMAL)
             setPadding(0, (6 * dp).toInt(), 0, (6 * dp).toInt())
@@ -104,7 +104,7 @@ class MainActivity : Activity() {
             rate.addView(RadioButton(this).apply { text = s; id = 40 + i; setTextColor(ivory); typeface = Typeface.MONOSPACE; buttonTintList = android.content.res.ColorStateList.valueOf(green) })
         }
         rate.check(40 + Prefs.of(this).getInt("rate", 1))
-        rate.setOnCheckedChangeListener { _, id -> Prefs.of(this).edit().putInt("rate", id - 40).apply(); SceneBus.app.fps = 0.0; SceneBus.wall.fps = 0.0 }
+        rate.setOnCheckedChangeListener { _, id -> Prefs.of(this).edit().putInt("rate", id - 40).apply(); SceneBus.app.reset(); SceneBus.wall.reset() }
         root.addView(rate)
         meter = text("", 12f, green)
         root.addView(meter)
@@ -119,7 +119,7 @@ class MainActivity : Activity() {
         root.addView(sim)
         root.addView(text("Widget: lange auf den Startbildschirm drücken, Widgets, Pixel Panorama.", 12f, green))
 
-        setContentView(ScrollView(this).apply { setBackgroundColor(Color.BLACK); addView(root) })
+        setContentView(ScrollView(this).apply { fitsSystemWindows = true; setBackgroundColor(Color.BLACK); addView(root) })
         WeatherWorker.schedule(this)
         if ((WeatherRepo.load(this)?.at(System.currentTimeMillis())?.depth ?: -1.0) < 0) WeatherWorker.runNow(this)       // nothing yet, or from a version without the snow
         SceneBus.listen(onBus)

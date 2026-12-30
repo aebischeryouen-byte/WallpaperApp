@@ -209,6 +209,16 @@ object WeatherRepo {
         } finally { con.disconnect() }
     }
 
+    /** The NOAA geomagnetic storm level now (G0 to G5), for the aurora. */
+    suspend fun refreshStorm(ctx: Context) = withContext(Dispatchers.IO) {
+        val con = (URL("https://services.swpc.noaa.gov/products/noaa-scales.json").openConnection() as HttpURLConnection).apply { connectTimeout = 15_000; readTimeout = 15_000 }
+        try {
+            if (con.responseCode != 200) return@withContext
+            val g = JSONObject(con.inputStream.bufferedReader().readText()).optJSONObject("0")?.optJSONObject("G")?.optString("Scale")?.toIntOrNull() ?: 0
+            Prefs.of(ctx).edit().putInt("storm_g", g).apply()
+        } finally { con.disconnect() }
+    }
+
     /** Estimated ice in cm, or -1 if not known yet. */
     fun iceCm(ctx: Context): Double = Prefs.of(ctx).let { if (it.getLong("ice_at", 0) == 0L) -1.0 else it.getFloat("ice_cm", 0f).toDouble() }
 }

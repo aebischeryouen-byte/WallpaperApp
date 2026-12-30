@@ -62,6 +62,11 @@ class SceneWallpaperService : WallpaperService() {
             schedule(0)
         }
 
+        override fun onOffsetsChanged(xOffset: Float, yOffset: Float, xStep: Float, yStep: Float, xPixels: Int, yPixels: Int) {
+            renderer.xOffset = xOffset
+            if (!live()) schedule(0)
+        }
+
         override fun onSurfaceDestroyed(holder: SurfaceHolder?) {
             visible = false; handler.removeCallbacks(frame)
             super.onSurfaceDestroyed(holder)

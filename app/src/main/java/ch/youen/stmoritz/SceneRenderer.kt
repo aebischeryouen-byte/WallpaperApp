@@ -33,7 +33,10 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
     private var lastFrame = 0L
     private var flashUntil = 0L
 
-    val p get() = w / Scene.COLS.toFloat()
+    val p get() = w / Scene.VIEW.toFloat()
+    /** The scene is a little wider than the screen; the home screen pages pan across it. */
+    private val bw get() = ceil(Scene.COLS * p).toInt()
+    @Volatile var xOffset = 0.5f
 
     fun setSize(width: Int, height: Int) {
         if (width == w && height == h) return
@@ -57,12 +60,12 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
         val day = if (sim > 0) sim % 100 else cal.get(Calendar.DAY_OF_MONTH)
         return SceneInput(hour, h(f?.sunriseOn(dayStart), 7.8), h(f?.sunsetOn(dayStart), 17.0),
             Astro.sun(t, lat, lon), Astro.moon(t, lat, lon), f?.at(t), month, day, cloudShift, rows, t / 3_600_000L,
-            if (sim > 0) -1.0 else WeatherRepo.iceCm(ctx))
+            if (sim > 0) -1.0 else WeatherRepo.iceCm(ctx), cal.get(Calendar.DAY_OF_WEEK), sim > 0, p.getInt("storm_g", 0))
     }
 
     private fun buildBitmap(inp: SceneInput, into: Bitmap?): Pair<Bitmap, SceneDyn> {
         val res = Scene.build(inp)
-        val bmp = if (into != null && into.width == w && into.height == h) into else Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val bmp = if (into != null && into.width == bw && into.height == h) into else Bitmap.createBitmap(bw, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp); c.drawColor(Color.BLACK)
         val pp = p; val rd = pp * 0.36f
         val pt = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -106,6 +109,9 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
             }
         }
         val f = front ?: return false
+        canvas.drawColor(Color.BLACK)
+        canvas.save()
+        canvas.translate(-(bw - w) * xOffset.coerceIn(0f, 1f), 0f)
         canvas.drawBitmap(f, 0f, 0f, null)
         var fading = false
         fadeFrom?.let { old ->
@@ -115,6 +121,7 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
             }
         }
         dyn?.let { drawMoving(canvas, it, now, live) }
+        canvas.restore()
         if (preview) drawPreviewTag(canvas, now)
         return fading || building
     }
@@ -176,7 +183,7 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
             if (k < 11_000) {
                 val dir = if (pass % 2 == 0L) 1 else -1
                 val prog = k / 11_000.0
-                val x = ((if (dir > 0) prog else 1 - prog) * (w + 8 * pp) - 4 * pp).toFloat()
+                val x = ((if (dir > 0) prog else 1 - prog) * (bw + 8 * pp) - 4 * pp).toFloat()
                 val y = (d.shoreRow - 1) * pp + pp / 2
                 val body = if (d.night) Color.rgb(40, 44, 48) else Px.hx(if (pass % 3 == 0L) "#B8322A" else if (pass % 3 == 1L) "#E8E2D0" else "#2B5FA8")
                 val r = rd * .8f
@@ -215,12 +222,13 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
                 }
             }
         }
+        drawExtras(c, d, now, live, dt)
         // snow or rain
         if (d.precip != 0) {
             val n = (25 + d.precipAmount * 70).toInt().coerceAtMost(180)
             if (flakeKind != d.precip || flakes.size != n) {
                 val r = Random(9); flakes.clear(); flakeKind = d.precip
-                repeat(n) { flakes += floatArrayOf(r.nextFloat() * w, r.nextFloat() * h * .85f, r.nextFloat()) }
+                repeat(n) { flakes += floatArrayOf(r.nextFloat() * bw, r.nextFloat() * h * .85f, r.nextFloat()) }
             }
             val snow = d.precip == 1
             for (fl in flakes) {
@@ -228,8 +236,8 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
                     val vy = if (snow) pp * (1.6f + fl[2]) else pp * 14f
                     fl[1] += vy * dt
                     fl[0] += ((d.windX * (if (snow) 0.08 else 0.25)).toFloat() * pp + if (snow) sin(now / 700.0 + fl[2] * 10).toFloat() * pp * .4f else 0f) * dt
-                    if (fl[1] > h * .9f) { fl[1] = -pp; fl[0] = (fl[0] * 7919 % w + w) % w }
-                    if (fl[0] < 0) fl[0] += w; if (fl[0] > w) fl[0] -= w
+                    if (fl[1] > h * .9f) { fl[1] = -pp; fl[0] = (fl[0] * 7919 % bw + bw) % bw }
+                    if (fl[0] < 0) fl[0] += bw; if (fl[0] > bw) fl[0] -= bw
                 }
                 if (snow) dot(c, fl[0], fl[1], rd * (0.6f + fl[2] * 0.5f), Color.rgb(228, 236, 232))
                 else { paint.color = Color.argb(170, 92, 225, 255); paint.strokeWidth = rd * .6f
@@ -239,7 +247,141 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
         // lightning
         if (d.storm && live) {
             if (now > flashUntil + 6000 && Random(now / 3000).nextDouble() < 0.02) flashUntil = now + 140
-            if (now < flashUntil) c.drawColor(Color.argb(60, 230, 236, 255))
+            if (now < flashUntil) {
+                c.drawColor(Color.argb(60, 230, 236, 255))
+                val br = Random(flashUntil); var x = (0.2f + br.nextFloat() * 0.6f) * bw; var y = pp * 20
+                paint.color = Color.rgb(236, 240, 255)
+                while (y < (d.shoreRow - 30) * pp) { dot(c, x, y, rd * .8f, paint.color); y += pp; x += (br.nextInt(3) - 1) * pp }
+            }
+        }
+    }
+
+    private val smoke = ArrayList<FloatArray>()      // x, y, age
+    private val bursts = ArrayList<FloatArray>()     // x, y, start, hue index, seed
+
+    /** Gondola, train, smoke, fireworks, people on the ice, boats, aurora, drifting mist, rain rings. */
+    private fun drawExtras(c: Canvas, d: SceneDyn, now: Long, live: Boolean, dt: Float) {
+        val pp = p; val rd = pp * 0.36f
+        val shoreY = d.shoreRow * pp
+        // gondola: now and then a cabin rides the cable up, another one down
+        d.gondola?.let { g ->
+            val cycle = 48_000L; val k = now % cycle
+            if (live && k < 24_000) {
+                for ((dir, off) in listOf(1 to 0L, -1 to 7_000L)) {
+                    val kk = k - off; if (kk !in 0..17_000) continue
+                    var f = kk / 17_000.0; if (dir < 0) f = 1 - f
+                    val x = (g[2] + (g[0] - g[2]) * f) * pp + pp / 2; val y = (g[3] + (g[1] - g[3]) * f + 1.2 * sin(PI * f)) * pp + pp / 2
+                    dot(c, x.toFloat(), (y + pp * .9).toFloat(), rd * .9f, Px.hx(if (d.night) "#7A2A22" else "#B8322A"))
+                    if (d.night) dot(c, x.toFloat(), (y + pp * .9).toFloat(), rd * .45f, Px.hx("#FFD27A"))
+                }
+            }
+        }
+        // a red train of the Rhaetian Railway along the lake, when the road is free of the car
+        if (live) {
+            val k = now % 104_000L
+            if (k in 13_000..25_000) {
+                val prog = (k - 13_000) / 12_000.0; val dir = if ((now / 104_000L) % 2 == 0L) -1 else 1
+                val len = 14; val x0 = ((if (dir > 0) prog else 1 - prog) * (bw + len * pp * .8) - len * pp * .8).toFloat()
+                val y = (d.shoreRow - 1) * pp + pp / 2
+                for (j in 0 until len) {
+                    val x = x0 + j * pp * .8f
+                    dot(c, x, y, rd * .85f, Px.hx(if (d.night) "#5A1A16" else "#C0302A"))
+                    if (j % 5 != 4) dot(c, x, y - pp * .7f, rd * .7f, if (d.night) Px.hx("#FFE2A0") else Px.hx("#8A2420"))
+                }
+                val head = if (dir > 0) x0 + len * pp * .8f else x0 - pp * .5f
+                dot(c, head, y, rd * .7f, Px.hx("#FFF6D8"))
+            }
+        }
+        // chimney smoke on cold days
+        if (live && d.temp < 4 && d.chimneys.isNotEmpty()) {
+            if (smoke.size < d.chimneys.size * 5 && Random(now / 600).nextDouble() < .5) {
+                val ch = d.chimneys[Random(now / 600 + 1).nextInt(d.chimneys.size)]
+                smoke += floatArrayOf(ch[1] * pp + pp / 2, ch[0] * pp + pp / 2, 0f)
+            }
+            val it = smoke.iterator()
+            while (it.hasNext()) {
+                val s = it.next(); s[2] += dt; s[1] -= pp * .6f * dt; s[0] += (d.windX * .03).toFloat() * pp * dt + sin(s[2] * 2) * pp * .1f * dt
+                if (s[2] > 6f) { it.remove(); continue }
+                paint.color = if (d.night) Color.rgb(120, 126, 132) else Color.rgb(205, 210, 214); paint.alpha = (110 * (1 - s[2] / 6f)).toInt()
+                c.drawCircle(s[0], s[1], rd * (0.7f + s[2] * .12f), paint); paint.alpha = 255
+            }
+        }
+        // the lake in use: horses racing, skaters, cross-country skiers, the ski marathon, sailboats
+        val e = d.events
+        if (e.contains("horses")) {
+            val (cx, cy, ax, ay) = d.track.toList()
+            val base = if (live) now / 3000.0 else 0.0
+            for (i in 0 until 6) {
+                val a = base + i * 0.32
+                val x = ((cx + ax * .9 * cos(a)) * pp).toFloat(); val y = ((cy + ay * .9 * sin(a)) * pp + pp / 2).toFloat()
+                val gallop = if (live && (now / 150 + i) % 2 == 0L) pp * .25f else 0f
+                dot(c, x, y - gallop, rd, Px.hx(listOf("#5A3A22", "#3A2418", "#7A5232")[i % 3]))
+                dot(c, x + pp * (if (sin(a) > 0) -.8f else .8f), y - gallop, rd * .9f, Px.hx("#5A3A22"))
+                dot(c, x, y - pp - gallop, rd * .8f, Px.hx(listOf("#D9A441", "#E0483A", "#4A8FE0", "#EDE8D5", "#5CC46A", "#C38CFF")[i]))
+            }
+        }
+        if (e.contains("skaters")) for (i in 0 until 5) {
+            val a = (if (live) now / 5000.0 else 0.0) * (1 + i * .15) + i * 1.3
+            val x = ((d.shoreRow * 0 + 46 + (8 + i * 4) * cos(a) - 20 + i * 9) * pp).toFloat(); val y = ((d.shoreRow + 8 + i * 3 + 2 * sin(a)) * pp).toFloat()
+            dot(c, x, y, rd * .7f, Px.hx(listOf("#E0483A", "#4A8FE0", "#EDE8D5", "#5CC46A", "#D9A441")[i])); dot(c, x, y - pp * .8f, rd * .55f, Px.hx("#2A2A2A"))
+        }
+        if (e.contains("skiers") || e.contains("marathon")) {
+            val n = if (e.contains("marathon")) 40 else 3
+            for (i in 0 until n) {
+                val speed = 18_000.0 + (i % 5) * 1500; val f = (((if (live) now else 0L) + i * 2600L) % speed.toLong()) / speed
+                val x = (f * (bw + 4 * pp) - 2 * pp).toFloat(); val y = (d.shoreRow + 14 + (i % 3)) * pp
+                dot(c, x, y, rd * .6f, Px.hx(listOf("#E0483A", "#4A8FE0", "#D9A441", "#EDE8D5", "#5CC46A")[i % 5])); dot(c, x, y - pp * .7f, rd * .5f, Px.hx("#2A2A2A"))
+            }
+        }
+        if (e.contains("boats")) for (i in 0 until 4) {
+            val surf = i == 3; val speed = if (surf) 30_000.0 else 90_000.0 + i * 20_000
+            val f = (((if (live) now else 0L) + i * 37_000L) % speed.toLong()) / speed
+            val x = (f * (bw + 6 * pp) - 3 * pp).toFloat(); val y = (d.shoreRow + 6 + i * 5) * pp
+            dot(c, x, y, rd * .8f, Px.hx("#EDE8D5")); dot(c, x + pp * .8f, y, rd * .8f, Px.hx("#EDE8D5"))
+            val sail = if (surf) Px.hx("#E0483A") else Px.hx("#F4F1E6")
+            for (k in 1..(if (surf) 2 else 3)) dot(c, x + pp * .4f, y - k * pp * .8f, rd * (if (k == 1) .8f else .6f), sail)
+        }
+        // aurora on a strong solar storm night: a green curtain that waves
+        if (e.contains("aurora") && d.dayness < 0.2) {
+            for (col in 0 until Scene.COLS) for (k in 0 until 10) {
+                val wave = sin(col / 6.0 + (if (live) now / 2500.0 else 0.0)) * 3 + sin(col / 2.7 + (if (live) now / 1700.0 else 0.0))
+                val y = (16 + wave + k) * pp; val a = (1 - k / 10.0) * (.35 + .25 * sin(col / 3.0 + now / 900.0))
+                paint.color = if (k < 2) Color.rgb(200, 90, 160) else Color.rgb(90, 230, 150); paint.alpha = (a.coerceIn(0.0, 1.0) * 200).toInt()
+                c.drawCircle(col * pp + pp / 2, y.toFloat(), rd, paint)
+            }
+            paint.alpha = 255
+        }
+        // mist drifting along the hills
+        if (e.contains("mist")) for (i in 0 until 7) {
+            val speed = 60_000.0 + i * 9000; val f = (((if (live) now else 0L) + i * 23_000L) % speed.toLong()) / speed
+            val x0 = (f * (bw + 30 * pp) - 15 * pp).toFloat(); val y = shoreY - (34 + i * 3) * pp
+            paint.color = if (d.night) Color.rgb(70, 82, 94) else Color.rgb(190, 198, 200)
+            for (k in 0 until 16) { paint.alpha = (60 * sin(PI * k / 16)).toInt(); c.drawCircle(x0 + k * pp, y + (k % 3) * pp * .3f, rd * 1.2f, paint) }
+            paint.alpha = 255
+        }
+        // rain rings on open water
+        if (live && d.precip == 2 && d.lakeState == 0) {
+            val rr = Random(now / 250)
+            for (i in 0 until 6) { val x = rr.nextFloat() * bw; val y = shoreY + (4 + rr.nextInt(30)) * pp
+                paint.style = Paint.Style.STROKE; paint.strokeWidth = rd * .3f; paint.color = Color.argb(110, 160, 200, 220); c.drawCircle(x, y, rd * (1 + rr.nextFloat() * 1.5f), paint); paint.style = Paint.Style.FILL }
+        }
+        // fireworks over the lake: rockets rise from the shore and burst into falling rings
+        if (e.contains("fireworks") && live) {
+            if (bursts.size < 6 && Random(now / 400).nextDouble() < .35) bursts += floatArrayOf((0.1f + Random(now).nextFloat() * .8f) * bw, (18 + Random(now + 1).nextInt(30)) * pp, (now % 1_000_000L).toFloat(), Random(now + 2).nextInt(5).toFloat(), Random(now + 3).nextFloat() * 1000)
+            val hues = intArrayOf(Px.hx("#FFD27A"), Px.hx("#E0483A"), Px.hx("#5CE1FF"), Px.hx("#7FCB94"), Px.hx("#F4F1E6"))
+            val it = bursts.iterator(); val tNow = (now % 1_000_000L).toFloat()
+            while (it.hasNext()) {
+                val b = it.next(); var age = (tNow - b[2]) / 1000f; if (age < 0) age += 1000f
+                if (age > 3f) { it.remove(); continue }
+                if (age < 0.8f) { val y = shoreY + (b[1] - shoreY) * (age / .8f); dot(c, b[0], y, rd * .7f, hues[4]) }
+                else {
+                    val k = age - .8f; val r = pp * (2 + k * 7); val fade = (1 - k / 2.2f).coerceIn(0f, 1f)
+                    paint.color = hues[b[3].toInt()]
+                    for (j in 0 until 16) { val a = j * PI / 8; paint.alpha = (255 * fade).toInt(); c.drawCircle((b[0] + cos(a) * r).toFloat(), (b[1] + sin(a) * r + k * k * pp * 2).toFloat(), rd * .8f, paint) }
+                    paint.alpha = (90 * fade).toInt(); c.drawCircle(b[0], shoreY + (shoreY - b[1]) * .2f + pp * 6, rd * 1.5f, paint)
+                    paint.alpha = 255
+                }
+            }
         }
     }
 

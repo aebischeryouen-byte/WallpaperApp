@@ -89,9 +89,10 @@ class MainActivity : Activity() {
         mode.setOnCheckedChangeListener { _, id -> Prefs.of(this).edit().putInt("mode", id - 10).apply(); SceneBus.changed() }
         root.addView(mode)
 
-        root.addView(text("Datum testen (Christbaum, Eis, Autos, Sommer)", 15f, ivory, true))
+        root.addView(text("Datum testen (Ereignisse zeigen sich zu jeder Tageszeit)", 15f, ivory, true))
         val sim = RadioGroup(this)
-        val sims = listOf(0 to "Heute", 1220 to "20. Dezember", 1128 to "28. Januar", 715 to "15. Juli")
+        val sims = listOf(0 to "Heute", 1220 to "20. Dezember", 1231 to "31. Dezember (Feuerwerk)", 128 to "28. Januar (Autos)", 207 to "7. Februar (Pferderennen)",
+            313 to "13. März (Skimarathon)", 715 to "15. Juli (Segelboote)", 801 to "1. August (Feuerwerk)", 1015 to "15. Oktober (Lärchen)")
         sims.forEachIndexed { i, (v, s) -> sim.addView(RadioButton(this).apply { text = s; id = 20 + i; setTextColor(ivory); typeface = Typeface.MONOSPACE; buttonTintList = android.content.res.ColorStateList.valueOf(green) }) }
         sim.check(20 + sims.indexOfFirst { it.first == Prefs.simDate(this) }.coerceAtLeast(0))
         sim.setOnCheckedChangeListener { _, id -> Prefs.of(this).edit().putInt("sim", sims[id - 20].first).apply(); SceneBus.changed(); preview.refresh() }

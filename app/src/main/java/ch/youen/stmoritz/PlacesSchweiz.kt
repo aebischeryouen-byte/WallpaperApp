@@ -8,13 +8,32 @@ class Zermatt(g: Grid) : Kit(g) {
     override fun scene() {
         val air = 1 - Scene.smooth(1500.0, 24000.0, vis)
         range(Outline(0, 58, 8, 54, 14, 57, 22, 60, 48, 60, 55, 54, 61, 51, 66, 55, 70, 53), 0xFF7C8E94.toInt(), .5 + .3 * air, 500)
-        // broad shoulders, then the leaning tooth with its hooked top; rock and snow, no meadow
-        peak(Outline(2, 80, 9, 72, 16, 66, 22, 61, 27, 54, 30, 45, 32, 37, 34, 31, 36, 26, 38, 25, 39, 27, 41, 33, 43, 40, 46, 48, 50, 55, 56, 61, 63, 67, 70, 71), 37.0, 25.0, -.08, (.10 + .3 * air).toFloat(), 510, shore, min(snowLine, .46), .06)
-        val turf = if (month in 7..8) hx("#8A8A50") else if (month in 9..11) hx("#9A7A44") else hx("#8A7E5A"); val stone = hx("#7E766A")
+        // The outline is measured on a photo from the Riffelsee (in fine dots): the steep left edge, the bent head, the shoulder on the right
+        // where the Hoernli ridge breaks and the long white flank behind it.
+        val top = Outline(-12, 121, 4, 116, 12, 119, 26, 118, 37, 105, 42, 93, 47, 81, 54, 69, 60, 60, 64, 51, 67, 45, 70, 46, 73, 51, 78, 57, 86, 69, 89, 81, 91, 88, 100, 94, 113, 108, 129, 123, 144, 129)
+        val hoernli = Outline(46, 70, 57, 80, 69, 88, 81, 92, 90, 93, 108, 97, 125, 105, 140, 116, 162, 128); hz = (.06 + .3 * air).toFloat()
+        for (cc in 0 until hc) for (rr in (top.at(cc) + 1.6 * (Noise.soft(cc / 2.2, 1.0, 510) - .5)).roundToInt() until hsh) {
+            val d = rr - 45.0; val ridge = hoernli.at(rr) + 2.2 * (Noise.soft(rr / 3.0, 1.0, 511) - .5); val north = cc > ridge && rr > 86
+            val ledge = .65 * Noise.soft((cc + rr * .3) / 11.0, (rr - (cc - 68) * .34) / 1.8, 512) + .35 * Noise.soft(cc / 2.6, (rr - (cc - 68) * .34) / 1.2, 513)
+            val gully = Noise.soft((cc - 68) / (2.2 + d * .035), rr / 13.0, 514); val edge = Scene.smooth(0.0, 12.0 + d * .16, (rr - top.at(cc)) * .9)
+            val foot = 116 + 5 * Noise.soft(cc / 9.0, 1.0, 515); val moraine = 132 + 9 * Noise.soft(cc / 11.0, 2.0, 516) + (if (north) 4 else 0)
+            val more = if (white) .16 else if (winter) .10 else if (month in 7..9) -.07 else 0.0
+            val rock = Px.mul(Px.mix(hx("#6E6863"), hx("#BDB4AA"), Scene.smooth(.28, .70, .55 * gully + .45 * ledge)), .92 + .14 * fh(rr, cc, 517))
+            when {
+                rr >= moraine -> { val streak = Noise.soft((cc - rr * 1.3) / 5.0, rr / 2.2, 518); dot(rr, cc, if (streak > .66 - more * 2.2) snowC else Px.mul(Px.mix(rock, hx("#857C70"), .5), .92), (streak - .5) * 1.4) }
+                north -> { val r0 = Noise.soft((cc - rr * .8) / 3.0, rr / 6.0, 519); dot(rr, cc, if (r0 > .72 + more && rr < 118) rock else Px.mul(snowC, .93 + .08 * r0), .75) }
+                rr >= foot -> { val r0 = Noise.soft(cc / 5.0, (rr + cc * .2) / 2.4, 509); dot(rr, cc, if (r0 > .67 + more) rock else Px.mul(snowC, .93 + .09 * ledge), (r0 - .5)) }
+                else -> { val snow = ledge > .52 - more + (if (d < 10) .12 else 0.0) - .06 * Scene.smooth(62.0, 110.0, rr.toDouble()) && gully < .78
+                    val v = if (snow) Px.mul(snowC, .90 + .1 * ledge) else if (d < 14) Px.mix(rock, hx("#8A6E66"), .45) else rock
+                    // the left edge falls away from the light and stays dark, that gives the pyramid its body
+                    dot(rr, cc, Px.mul(v, .58 + .44 * (if (cc < 66) Scene.smooth(1.0, 12.0 + d * .16, cc - (67 - d * .56) + 5.0 * gully) else edge)), if (abs(cc - ridge) < 2.0 && rr > 54) -1.0 else (gully - .52) * 2.0 - .25) }
+            }
+        }
+        val turf = if (month in 7..8) hx("#8A8258") else if (month in 9..11) hx("#94703E") else hx("#8A7E5A"); val stone = hx("#7E766A")
         hz = .05f; land(Outline(0, 77, 26, 80, 44, 79, 54, 73, 62, 67, 70, 63), 20, cols, shore - 1, turf, stone, 520, .56)
         // the flank of the Riffelhorn, steep and dark
-        hz = .02f; val horn = Outline(0, 52, 5, 54, 9, 60, 14, 66, 20, 73, 27, 80, 31, 83)
-        for (cc in 0..62) for (rr in (horn.at(cc / 2.0) * 2 + 2.4 * Noise.soft(cc / 3.0, 1.0, 521)).roundToInt() until hsh) { val c = cc / 2.0; val r0 = rr / 2.0; val q = .6 * Noise.soft((c - r0 * .5) / 2.2, r0 / 5.0, 522) + .4 * Noise.soft(c / .9, r0 / 1.6, 523); val shelf = Noise.soft(c / 3.0, r0 / 1.2, 524); dot(rr, cc, if (shelf > .68) (if (winter) snowC else turf) else if (white && q > .56) snowC else Px.mul(Px.mix(hx("#4E4A46"), hx("#8A8074"), q), .9 + .2 * fh(rr, cc, 525)), (q - .4) * 2.4) }
+        hz = .02f; val horn = Outline(0, 58, 4, 60, 8, 65, 13, 69, 18, 75, 24, 79, 31, 83)
+        for (cc in 0..62) for (rr in (horn.at(cc / 2.0) * 2 + 2.4 * Noise.soft(cc / 3.0, 1.0, 521)).roundToInt() until hsh) { val c = cc / 2.0; val r0 = rr / 2.0; val q = .6 * Noise.soft((c - r0 * .5) / 2.2, r0 / 5.0, 522) + .4 * Noise.soft(c / .9, r0 / 1.6, 523); val shelf = Noise.soft(c / 3.0, r0 / 1.2, 524); dot(rr, cc, if (shelf > .76) (if (winter) snowC else turf) else if (white && q > .56) snowC else Px.mul(Px.mix(hx("#4E4A46"), hx("#8A8074"), q), .9 + .2 * fh(rr, cc, 525)), (q - .4) * 2.4) }
         hz = 0f
         // boulders at the shore and in the water, cotton grass at the front
         for (cc in 0 until hc) if (Noise.soft(cc / 3.0, 1.0, 530) > .45) for (k in 0..(3 * Noise.soft(cc / 2.0, 2.0, 531)).toInt()) dot(hsh - 1 - k, cc, if (winter && k > 0) snowC else Px.mul(hx("#8C857A"), .75 + .4 * fh(cc, k, 532)))
@@ -160,9 +179,9 @@ class Murten(g: Grid) : Kit(g) {
         street(69, 14, 56, 5, 7, walls, roofs, listOf(0, 2), 654, 4, 5)
         // the wall with its roofed walk and towers
         for (c in 10..60) { val t = 70 + abs(c - 35) / 9; put(t - 1, c, if (winter) snowRoof else hx("#9A5238")); for (r in t..t + 5) put(r, c, if (r == t && c % 2 == 0) hx("#4A3A2C") else Px.mul(hx("#B0A68E"), .88 + .18 * hs(r, c, 656))) }
-        for ((c, h) in listOf(12 to 11, 26 to 14, 44 to 13, 57 to 10)) tower(75 + abs(c - 35) / 9, c, 4, h, hx("#B8AE96"), hx("#8E4632"), 6)
+        for ((c, h) in listOf(11 to 9, 44 to 13, 57 to 10)) tower(75 + abs(c - 35) / 9, c, 4, h, hx("#B8AE96"), hx("#8E4632"), 6)
         // the castle on the left, church on the right
-        tower(73, 18, 5, 18, hx("#C4BAA0"), hx("#8A4632"), 5); tower(70, 37, 3, 15, hx("#EDE6D4"), hx("#7A8A84"), 8, true)
+        tower(73, 15, 9, 17, hx("#C4BAA0"), hx("#8A4632"), 5); tower(74, 25, 4, 13, hx("#BEB49A"), hx("#8A4632"), 6); tower(70, 37, 3, 15, hx("#EDE6D4"), hx("#7A8A84"), 8, true)
         // vines and gardens, houses at the harbour
         for (c in 0 until cols) for (r in 77..80) if ((c + r) % 3 == 0) put(r, c, if (winter) hx("#8A7A68") else leaf)
         street(82, 28, 50, 4, 5, walls, roofs, listOf(0), 658, 4, 6); posts(82, 8, 24, 54, 64)
@@ -230,19 +249,25 @@ class Chillon(g: Grid) : Kit(g) {
     override val chop get() = 0.05
     override fun scene() {
         val air = 1 - Scene.smooth(1500.0, 24000.0, vis)
-        range(Outline(0, 60, 8, 63, 14, 56, 17, 50, 19, 52, 21, 46, 23, 49, 26, 44, 28, 49, 31, 47, 34, 54, 42, 64, 52, 60, 62, 50, 70, 44), hx("#74888E"), .36 + .3 * air, 720)
-        hz = .14f; land(Outline(0, 80, 20, 78, 40, 74, 52, 66, 62, 57, 70, 50), 0, cols, shore, hx("#4E6E48"), hx("#5E7E50"), 722); wood(Outline(0, 99, 38, 76, 52, 67, 70, 51), 36, 69, 78, 724, .14, .4); hz = 0f
+        // the Dents du Midi, white and saw-toothed, on the right; the wooded slope comes down on the left
+        val dents = Outline(16, 72, 24, 66, 30, 59, 34, 54, 37, 50, 39, 52, 41, 47, 43, 49, 45, 45, 47, 48, 50, 44, 52, 47, 55, 45, 57, 49, 60, 47, 62, 52, 66, 57, 70, 60); hz = (.20 + .4 * air).toFloat()
+        for (cc in 32 until hc) for (rr in (dents.at(cc / 2.0) * 2 + 1.6 * Noise.soft(cc / 2.0, 1.0, 720)).roundToInt() until hsh) { val c = cc / 2.0; val r = rr / 2.0; val q = .6 * Noise.soft((c - (r - 44) * .2) / 2.0, r / 5.0, 719) + .4 * Noise.soft(c / 1.1, r / 1.4, 718); val low = Scene.smooth(56.0, 68.0, r + 5 * (q - .5)); dot(rr, cc, Px.mix(if (q > .60 - (if (winter) .0 else .06)) hx("#7E8896") else Px.mul(hx("#F4F6FA"), .92 + .1 * q), hx("#5E7688"), low), (q - .45) * 2.4) }
+        hz = .30f; land(Outline(28, 82, 40, 76, 52, 71, 62, 66, 70, 62), 28, cols, shore, hx("#4E6E60"), hx("#5E7E6A"), 716)
+        hz = .16f; val slope = Outline(0, 40, 6, 44, 12, 48, 18, 55, 24, 62, 31, 69, 38, 75, 46, 80, 52, 83); land(slope, 0, 50, shore, hx("#4E6E48"), hx("#6E7A62"), 722); wood(slope, 0, 48, 80, 724, .10, .3); hz = 0f
+        wood(Outline(0, 76, 8, 77, 16, 79, 22, 82), 0, 20, 82, 725, .05, .8)
         // the rock, then walls and towers out of the water
         for (c in 20..62) { for (r in 84..87) if (abs(c - 41) < 21 - (87 - r) / 2) put(r, c, Px.mul(hx("#8A8272"), .8 + .3 * hs(r, c, 726))) }
         val w = hx("#D2C6AA"); val roof = hx("#8A5240")
         fill(71, 85, 24, 58, w, 0.0, .12); for (c in 26..56 step 4) { put(76, c, hx("#38403E")); window(76, c); put(77, c, hx("#38403E")) }
         for ((a, b) in listOf(24 to 34, 36 to 47, 49 to 58)) for (k in 0..3) roofRow(70 - k, a - 1 + k, b + 1 - k, roof, k == 0)
-        for ((c, h) in listOf(22 to 17, 31 to 19, 45 to 18, 56 to 16)) { tower(86, c, 5, h, hx("#C6BA9C"), hx("#7E4A3A"), 6) }
-        tower(80, 38, 6, 24, hx("#D8CCB0"), hx("#7E4A3A"), 6); for (c in 38..43) put(57, c, if (c % 2 == 0) hx("#D8CCB0") else hx("#5A5448"))
+        // the keep: square, broad, under a low pyramid; round towers towards the land, stepped gables towards the lake
+        tower(82, 33, 11, 27, hx("#D0C4A6"), hx("#74483A"), 6); for (c in 35..41 step 3) { put(60, c, hx("#38403E")); put(61, c, hx("#38403E")) }
+        for ((c, h) in listOf(21 to 14, 28 to 16, 57 to 15)) tower(86, c, 5, h, hx("#C6BA9C"), hx("#7E4A3A"), 6)
+        for (c0 in listOf(46, 52)) for (cc in 2 * c0 - 1..2 * c0 + 10) { val u = abs(cc - 2 * c0 - 4.5); val t = 130 + (u / 1.5).toInt() * 3; for (rr in t..146) dot(rr, cc, Px.mul(hx("#D8CCB0"), if (rr == t) 1.06 else .97), .2); if (u < 1 ) { dot(140, cc, hx("#38403E")); dot(141, cc, hx("#38403E")) } }
         // the covered wooden bridge to the shore
-        for (c in 60..69) { put(80, c, if (winter) snowRoof else hx("#8A5240")); put(81, c, hx("#5A3E2A")); put(82, c, hx("#6A4A32")); if (c % 3 == 0) for (r in 83..85) put(r, c, hx("#8A8272")) }
+        for (c in 11..20) { put(80, c, if (winter) snowRoof else hx("#8A5240")); put(81, c, hx("#5A3E2A")); put(82, c, hx("#6A4A32")); if (c % 3 == 0) for (r in 83..85) put(r, c, hx("#8A8272")) }
         lamp(84, 30, amber, .9, 6.0); lamp(84, 48, amber, .9, 6.0)
-        flag(47, 41, "#C8322A", "#F4F1E6")
+        flag(43, 38, "#C8322A", "#F4F1E6")
         steamer(104, 130_000); sail(122, 140_000, "#E8B83A"); move(Mover(arrayOf("...wo", "wwww."), P('w' to "#FBFAF4", 'o' to "#F08A2C"), 95, 0, cols, 230_000, floats = true, night = false)); birds(50)
         for (c in 0..12) for (i in 0..(5 - c / 3)) put(rows - 1 - i, c, if (winter) snowC else if (i > 3 && month in 4..10) hx(listOf("#D84A6A", "#F2C84A", "#E87A3A")[c % 3]) else hx("#5E8448"))
     }
@@ -276,20 +301,21 @@ class Aletsch(g: Grid) : Kit(g) {
     override fun scene() {
         dry(); val air = 1 - Scene.smooth(1500.0, 24000.0, vis)
         range(Outline(0, 62, 14, 58, 22, 52, 27, 55, 33, 48, 38, 52, 44, 47, 50, 54, 58, 52, 70, 58), hx("#7E9096"), .5 + .2 * air, 760, 120)
-        peak(Outline(-1, 44, 4, 41, 8, 46, 14, 54, 20, 64, 26, 72, 32, 80), 4.0, 41.0, .3, (.22 + .3 * air).toFloat(), 764, 122, min(snowLine, .58), .22)
-        peak(Outline(38, 80, 44, 70, 50, 60, 55, 52, 60, 45, 63, 43, 67, 48, 70, 50), 63.0, 43.0, -.3, (.20 + .3 * air).toFloat(), 768, 122, min(snowLine, .54), .22)
+        peak(Outline(-1, 44, 4, 41, 8, 46, 14, 54, 20, 64, 26, 72, 32, 80), 4.0, 41.0, .3, (.22 + .3 * air).toFloat(), 764, 122, min(snowLine, .52), .03)
+        peak(Outline(38, 80, 44, 70, 50, 60, 55, 52, 60, 45, 63, 43, 67, 48, 70, 50), 63.0, 43.0, -.3, (.20 + .3 * air).toFloat(), 768, 122, min(snowLine, .48), .03)
         // its middle line and half width grow towards the front
-        fun mid(r: Int) = 34 + 9 * sin((r - 74) / 21.0) - (r - 74) * .10
-        fun half(r: Int) = 3.5 + (r - 74) * .34
-        hz = .06f
-        for (r in 74 until rows) for (c in 0 until cols) {
-            val u = (c - mid(r)) / half(r)
-            if (abs(u) < 1) {
-                val lane = listOf(-.52, -.06, .44).minOf { abs(u - it - .04 * Noise.soft(r / 4.0, it * 9, 770)) }; val crack = Noise.soft(c / 3.2, r / 1.1 + u * u * 5, 771)
-                put(r, c, if (lane < .055) hx("#7E7A74") else if (lane < .09) hx("#A8AAA8") else if (crack > .74 && !white) hx("#8EB4C4") else Px.mix(hx("#DCE8EC"), hx("#C2D6DE"), Noise.soft(c / 4.0, r / 3.0, 772)), u * .5)
-            } else if (abs(u) < 1.12) put(r, c, Px.mul(hx("#8A857C"), .85 + .3 * hs(r, c, 773)))
-            else { val q = Noise.clouds(c / 4.0, r / 3.0, 774); if (abs(u) < 1.12 + (r - 74) * .035) put(r, c, if (white && q < .62) snowC else Px.mul(if (q > .5) hx("#8C8A84") else hx("#A09A90"), .9 + .2 * hs(r, c, 775)), if (u < 0) .5 else -.5)
-                else if (r > 96) put(r, c, if (white && q < .7 || winter && q < .5) snowC else if (q > .55) hx("#8E8A80") else grass, if (u < 0) .4 else -.4) }
+        fun mid(r: Double) = 34 + 15 * sin((r - 74) / 34.0) - (r - 74).pow(1.5) * .072
+        fun half(r: Double) = 3.2 + (r - 74).pow(1.16) * .20
+        hz = .05f; val scree = hx("#94897C"); val dusk = hx("#6E665E")
+        for (rr in 148 until hr) for (cc in 0 until hc) {
+            val r = rr / 2.0; val c = cc / 2.0; val u = (c - mid(r)) / half(r); val a = abs(u)
+            if (a < 1) {
+                // two dark bands of rubble follow the bend, cracks lie across it
+                val lane = listOf(-.18, .36).minOf { abs(u - it - .03 * Noise.soft(r / 4.0, it * 9, 770)) }; val crack = Noise.soft(u * 9, r / .8 + u * u * 6, 771); val fold = Noise.soft(u * 22, r / 9.0, 772)
+                dot(rr, cc, if (lane < .035) Px.mul(hx("#6E6862"), .9 + .2 * fh(rr, cc, 779)) else if (lane < .07) hx("#A6A6A2") else if (crack > .76 && !white) hx("#9EBECC") else Px.mul(Px.mix(hx("#E6EEF0"), hx("#C4D2D8"), fold), .97 + .05 * fh(rr, cc, 780)), u * .5 + (fold - .5))
+            } else { val out = (a - 1) * half(r); val q = .6 * Noise.soft((c + (if (u < 0) r else -r) * .5) / 2.4, r / 5.0, 774) + .4 * Noise.soft(c / 1.0, r / 1.2, 775); val wall = (r - 74) * 1.2
+                if (out < 2 + (r - 74) * .05) dot(rr, cc, if (white && q < .60) snowC else Px.mul(hx("#7E766C"), .8 + .4 * q))
+                else if (out < wall || r > 104) dot(rr, cc, if (white && q < .64 || winter && q < .46) snowC else if (!winter && out > wall * .9 && q > .52) Px.mix(grass, scree, .45) else Px.mul(Px.mix(dusk, scree, Scene.smooth(.3, .66, q)), .94 + .1 * fh(rr, cc, 776)), (if (u < 0) .3 else -.3) + (q - .5) * 1.6) }
         }
         hz = 0f; pine(130, 58, 69, 4, 6, 777); pine(124, 0, 8, 4, 6, 778)
         // climbers on a rope

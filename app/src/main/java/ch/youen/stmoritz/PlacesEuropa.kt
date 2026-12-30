@@ -220,16 +220,21 @@ class Glenfinnan(g: Grid) : Kit(g) {
         range(Outline(0, 56, 10, 50, 18, 46, 26, 52, 34, 58, 44, 52, 52, 44, 58, 42, 64, 48, 70, 53), hx("#7A8A86"), .42, 880)
         hz = .18f; land(Outline(0, 60, 12, 57, 24, 62, 36, 68, 50, 62, 60, 56, 70, 58), 0, cols, shore, hx("#7A8250"), heath, 884); hz = .05f
         land(Outline(0, 68, 14, 70, 30, 76, 46, 77, 60, 71, 70, 66), 0, cols, shore, hx("#7E8E50"), heath, 886); pine(80, 0, 16, 4, 5, 888); pine(81, 56, 69, 4, 5, 889); hz = 0f
-        // the viaduct in a bend
-        fun deck(c: Int) = (64 + 4.0 * ((c - 34) / 34.0).pow(2) - 2).roundToInt()
-        for (c in 4..66) { val d = deck(c); put(d, c, if (winter) snowRoof else hx("#CFC8B6")); put(d + 1, c, hx("#B8B09E")); val m = Math.floorMod(c - 4, 5); if (m != 2 && m != 3) put(d + 2, c, hx("#A8A08E")); if (m == 0) for (r in d + 3..80 - abs(c - 35) / 7) put(r, c, Px.mul(hx("#B4AC9A"), .9 + .14 * hs(r, c, 891)), .3); if (m == 1) for (r in d + 3..80 - abs(c - 35) / 7) put(r, c, Px.mul(hx("#8E8778"), .95), 1.0) }
+        // the viaduct in a bend, the near arches larger
+        fun deck(x: Double) = 134 - 9 * sin(x / 134 * PI / 2)
+        val conc = hx("#BDB5A4"); var x0 = 6.0; var n = 0
+        for (cc in 6..135) { val d = deck(cc.toDouble()).roundToInt(); for (k in 0..3 + cc / 60) dot(d + k, cc, if (k == 0) (if (winter) snowRoof else hx("#D8D2C2")) else if (k == 2) Px.mul(conc, .74) else conc) }
+        while (n < 21 && x0 < 134) { val w = 6.0 + 7.0 * (x0 / 134); val pier = .9 + .9 * x0 / 134
+            for (cc in x0.roundToInt()..min(135, (x0 + w).roundToInt())) { val d = deck(cc.toDouble()) + 4 + cc / 60; val foot = 152 + 9 * (cc / 134.0) - 5 * exp(-((cc - 128) / 9.0).pow(2)) - 5 * exp(-((cc - 6) / 10.0).pow(2)); val u = min(cc - x0, x0 + w - cc); val rad = w / 2 - pier
+                for (rr in d.toInt()..foot.toInt()) { val y = d + rad + 1 - rr; val open = if (y > 0) { val x = w / 2 - u; x * x + y * y < rad * rad } else u > pier; if (!open) dot(rr, cc, Px.mul(conc, (.88 + .14 * fh(rr, cc, 891)) * (if (cc - x0 in .6..w / 2) .74 else 1.0)), if (cc - x0 in .6..w / 2) .9 else -.3) } }
+            x0 += w; n++ }
         // the monument at the loch, the islet
         tower(83, 34, 2, 9, hx("#C8C0AE"), hx("#C8C0AE"), 0, every = 20); put(74, 34, hx("#8A8272")); put(73, 34, hx("#8A8272")); for (c in 28..42) put(83, c, grass)
         for ((r, c0, w) in listOf(Triple(98, 52, 9), Triple(114, 12, 10))) { for (k in 0..2) for (c in c0 - w + k * 3..c0 + w - k * 3) put(r - k, c, if (k == 0) hx("#6E685C") else if (winter) snowC else heath); pine(r - 2, c0 - 5, c0 + 5, 3, 6, 893) }
         // the steam train
         val tr = arrayOf("ccccc.ccccc.ccccc.cc.d.k", "owowo.owowo.owowo.oogggg", "mmmmm.mmmmm.mmmmm.rrrrrH")
-        move(Mover(tr, P('c' to "#D8CCB0", 'o' to "#5E2A2A", 'w' to (if (g.night) "#FFDC90" else "#3A4644"), 'm' to "#6A2A2C", 'd' to "#D9A441", 'k' to "#241F1C", 'g' to "#22262A", 'r' to "#8A2A24", 'H' to "#FFF2C8"), 62, 4, 66, 17_000, pause = 40_000, lights = "wH", oneWay = true, own = false))
-        fx("trail", 58, 4, 66, 17_000, 57_000, tr[0].length)
+        move(Mover(tr, P('c' to "#D8CCB0", 'o' to "#5E2A2A", 'w' to (if (g.night) "#FFDC90" else "#3A4644"), 'm' to "#6A2A2C", 'd' to "#D9A441", 'k' to "#241F1C", 'g' to "#22262A", 'r' to "#8A2A24", 'H' to "#FFF2C8"), 65, 4, 66, 17_000, pause = 40_000, lights = "wH", oneWay = true, own = false, climb = -4))
+        fx("trail", 60, 4, 66, 17_000, 57_000, tr[0].length)
         art(94, 20, arrayOf("h..h...", ".hh....", "..bb...", "..bbbbb", "...bbbb", "...b..b"), P('h' to "#6A4A30", 'b' to "#9A6238")); for (k in 0..1) for (c in 14 + k * 2..30 - k * 2) put(95 + 1 - k, c, if (winter) snowC else grass)
         boat(124, 110_000, "#3A5A4A"); birds(44, true)
     }

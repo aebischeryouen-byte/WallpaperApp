@@ -6,15 +6,19 @@ import kotlin.math.*
 class Fuji(g: Grid) : Kit(g) {
     override val waterTint get() = "#2A5468"
     override fun scene() {
-        val cone = Outline(-1, 74, 8, 69, 16, 62, 22, 55, 27, 48, 31, 42, 34, 40, 41, 40, 44, 42, 48, 48, 54, 56, 61, 63, 70, 69)
-        val line = when (month) { in 11..12, in 1..4 -> 58.0; 5 -> 53.0; 10 -> 47.0; else -> 41.0 }; hz = .16f
-        for (cc in 0 until hc) for (rr in (cone.at(cc / 2.0) * 2).roundToInt() until hsh) { val c = cc / 2.0; val r = rr / 2.0; val fl = line + 7 * Noise.soft((c - 37) / (1 + (r - 38) * .05) / 1.3, 1.0, 940) + 2.0 * (Noise.soft(c / .8, r / 6.0, 941) - .5); val q = .6 * Noise.soft((c - 37) / (1 + (r - 38) * .06), r / 14.0, 942) + .4 * Noise.soft((c - 37) / (.45 + (r - 38) * .03), r / 7.0, 943); dot(rr, cc, if (r < fl) Px.mul(snowC, .90 + .14 * q) else Px.mul(Px.mix(hx("#5E6E88"), hx("#7E7E86"), q), .86 + .24 * q + .05 * fh(rr, cc, 939)), ((c - 37) / 9.0).coerceIn(-.8, .8) + (q - .5) * 1.4) }
+        val cone = Outline(-1, 73, 7, 70, 14, 66, 20, 61, 25, 56, 29, 51, 32, 47, 34, 45, 36, 44, 38, 45, 40, 44, 41, 45, 44, 49, 48, 54, 53, 59, 59, 64, 65, 68, 70, 70)
+        val line = when (month) { in 11..12, in 1..4 -> 59.0; 5 -> 55.0; 10 -> 50.0; else -> 43.0 }; hz = .16f
+        for (cc in 0 until hc) for (rr in (cone.at(cc / 2.0) * 2).roundToInt() until hsh) { val c = cc / 2.0; val r = rr / 2.0; val fl = line + 7 * Noise.soft((c - 37) / (1 + (r - 43) * .06) / 1.3, 1.0, 940) + 2.0 * (Noise.soft(c / .8, r / 6.0, 941) - .5); val q = .6 * Noise.soft((c - 37) / (1 + (r - 43) * .07), r / 14.0, 942) + .4 * Noise.soft((c - 37) / (.45 + (r - 43) * .035), r / 7.0, 943); dot(rr, cc, if (r < fl) Px.mul(snowC, .90 + .14 * q) else Px.mul(Px.mix(hx("#5E6E88"), hx("#7E7E86"), q), .86 + .24 * q + .05 * fh(rr, cc, 939)), ((c - 37) / 9.0).coerceIn(-.8, .8) + (q - .5) * 1.4) }
         hz = .18f; land(Outline(0, 76, 16, 74, 34, 77, 52, 75, 70, 73), 0, cols, shore, hx("#5E7E5A"), hx("#4E6E52"), 944); wood(Outline(0, 75, 70, 74), 0, cols, 80, 945, .3, .7); hz = 0f
         street(82, 26, 50, 3, 4, listOf("#EADFC8", "#D8CCB4", "#C8B89C"), listOf("#4E5A64", "#5E6A70"), listOf(2), 946, 4, 6)
         // the hillside in front on the left with the five storeys
         val hill = Outline(0, 88, 10, 92, 20, 99, 28, 109, 34, 122, 38, 145); land(hill, 0, 37, rows, grass, leaf, 948); val red = hx("#C8402E"); val roof = hx("#4E5A5E")
-        for (i in 0..4) { val b = 92 - i * 7; val hw = 6 - i / 2; for (r in b - 3..b) for (c in 12 - hw + 2..12 + hw - 2) put(r, c, if (c % 2 == 0) red else hx("#F0E4CC"), if (c > 14) .7 else -.3); window(b - 2, 11); window(b - 2, 13); for (c in 12 - hw - 1..12 + hw + 1) put(b - 4, c, if (winter) Px.mul(snowC, .85) else roof); for (c in 12 - hw + 1..12 + hw - 1) put(b - 5, c, if (winter) snowC else roof); put(b - 5, 12 - hw - 1, roof); put(b - 5, 12 + hw + 1, roof); put(b - 6, 12 - 1, red); put(b - 6, 12 + 1, red); put(b - 6, 12, red) }
-        for (r in 50..57) put(r, 12, BRASS)
+        for (i in 0..4) { val b = 187 - i * 15; val hw = 9 - i; val cx = 25
+            for (rr in b - 8..b) for (cc in cx - hw..cx + hw) { val x = cc - cx; val k = b - rr; dot(rr, cc, if (k <= 1 || k == 8 || k == 3 || abs(x) == hw || abs(x) == hw / 2) Px.mul(red, if (k == 3) .8 else 1.0) else if (k in 4..6 && abs(x) < 2) hx("#5A2A22") else hx("#F2E8D4"), x * .08) }
+            // the roof: broad, bent up at the ends, red rafters under it
+            for (k in 0..5) { val half = hw + 7 - k * (if (k < 2) 1.0 else 1.7); for (cc in (cx - half).roundToInt()..(cx + half).roundToInt()) { val lift = if (abs(cc - cx) > half - 2 && k < 2) 1 else 0; dot(b - 9 - k - lift, cc, if (winter && k > 1) snowC else Px.mul(roof, 1.12 - .06 * k), (cc - cx) * .05) } }
+            for (cc in cx - hw - 5..cx + hw + 5) if (cc % 2 == 0) dot(b - 8, cc, Px.mul(red, .82)) }
+        for (rr in 92..112) { val w = if (rr > 109) 2 else if (rr in 96..107 && rr % 2 == 0) 1 else 0; for (cc in 25 - w..25 + w) dot(rr, cc, hx("#5E5444"), (cc - 25) * .4) }
         // cherry trees or maples
         val bloom = month == 3 && inp.day > 18 || month == 4; val v = if (bloom) hx("#F4A8BE") else if (month in 10..11) hx("#D0452A") else leaf
         for ((r, c, q) in listOf(Triple(98, 3, 4), Triple(104, 22, 4), Triple(116, 28, 4), Triple(122, 6, 6), Triple(130, 20, 5))) tree(r, c, q, v)
@@ -30,7 +34,15 @@ class Tokio(g: Grid) : Kit(g) {
     override val asphalt get() = true
     override fun scene() {
         hz = .42f; for ((c, w, h) in listOf(Triple(0, 8, 34), Triple(10, 6, 40), Triple(46, 7, 38), Triple(56, 8, 33), Triple(18, 6, 28))) high(81, c, w, h, hx("#7A8896")); hz = .12f
-        val red = hx("#E0522E"); for (r in 34..81) { val hw = .5 + 7 * ((r - 34) / 47.0).pow(1.8); for (c in floor(35 - hw).toInt()..ceil(35 + hw).toInt()) if (abs(c - 35.0) > hw - 1.6 || r % 5 == 0 || r in 58..60) put(r, c, if (r % 14 < 9) red else hx("#F2EEE4"), if (c > 35) .7 else -.4) }; for (r in 29..33) put(r, 35, red); if (lampsOn > .1) for (r in 38..78 step 5) lamp(r, 35, amber, .8, 6.0)
+        val red = hx("#E8542A"); val pale = hx("#F2EEE4")
+        fun leg(r: Double) = 1.4 + 15.5 * ((r - 72) / 92).coerceAtLeast(0.0).pow(2.1)
+        for (rr in 46..71) for (cc in (if (rr < 58) 70..70 else 70..71)) dot(rr, cc, if (rr % 12 < 7) red else pale)
+        for (rr in 72..163) { val hw = leg(rr.toDouble()); val lw = 1.6 + 5.0 * (rr - 72) / 92.0; val col = if (rr in 86..93 || rr in 106..112 || rr in 128..133) pale else red; for (cc in floor(70.5 - hw).toInt()..ceil(70.5 + hw).toInt()) { val d = abs(cc - 70.5); if (d > hw + .3) continue; val inner = hw - lw; val one = rr < 112
+            if (!one && d < inner) { val y = (rr - 140) / 10.0; if (rr in 134..137 || rr in 138..150 && d > inner - 1 - 5 * (1 - y).coerceIn(0.0, 1.0).pow(2)) dot(rr, cc, Px.mul(col, .86)); continue }
+            val u = if (one) (cc - 70.5) / hw else (d - inner) / lw; val edge = d > hw - 1.1 || !one && d < inner + 1.1; val cross = abs(((u * 2.4 + rr / 5.0) % 1 + 1) % 1 - .5) < .2 || abs(((u * 2.4 - rr / 5.0) % 1 + 1) % 1 - .5) < .2
+            dot(rr, cc, if (edge || cross || rr % 8 == 0) Px.mul(col, if (edge) 1.04 else .88) else Px.mix(col, hx("#7A8290"), .55), if (cc > 70) .8 else -.6) } }
+        // the two decks
+        for (rr in 118..125) for (cc in 61..80) dot(rr, cc, if (rr in 120..122) (if (lampsOn > .2) hx("#FFE6A8") else hx("#4A565E")) else if (rr == 118 || rr == 125) hx("#C8C8C4") else pale, (cc - 70) * .06, if (lampsOn > .2 && rr in 120..122) LIGHT else LAND); for (rr in 88..91) for (cc in 67..74) dot(rr, cc, if (rr == 89) hx("#4A565E") else pale); if (lampsOn > .1) for (r in 38..78 step 5) lamp(r, 35, amber, .8, 6.0)
         hz = 0f
         fun block(c: Int, w: Int, h: Int, v: String, k: Int) { high(83, c, w, h, hx(v), k) }
         block(0, 9, 36, "#4E5664", 1); block(9, 8, 27, "#6A6A72", 2); block(17, 7, 20, "#565E6A", 3); block(45, 7, 21, "#5A5E6A", 4); block(52, 8, 30, "#70707A", 5); block(60, 10, 39, "#4A5260", 6)
@@ -130,14 +142,14 @@ class MonumentValley(g: Grid) : Kit(g) {
     override fun scene() {
         dry(); range(Outline(0, 77, 16, 74, 30, 77, 48, 75, 70, 77), hx("#A87A72"), .5, 1000, 90, false)
         val sand = hx("#C8683E"); val dark = hx("#A04E30")
-        fun butte(c0: Int, w: Int, t: Int, foot: Int, spread: Int, k: Int, thumb: Boolean = false) {
+        fun butte(c0: Int, w: Int, t: Int, foot: Int, spread: Int, k: Int, thumb: Int = 0) {
             for (cc in 2 * (c0 - w) - 1..2 * (c0 + w) + 2) { val u = (cc - 2 * c0 - .5) / (2.0 * w + 1); val top = 2 * t + (3.2 * Noise.soft(cc / 3.4, k * 1.0, 1002)).toInt() + (if (abs(u) > .72) ((abs(u) - .72) * 26).toInt() else 0)
                 for (rr in top..2 * foot + 1) { val y = (rr - 2 * t) / (2.0 * (foot - t)); if (abs(u) > .84 + .16 * y + .10 * (Noise.soft(rr / 7.0, k + u.sign, 1001) - .5)) continue; val crack = .6 * Noise.soft(cc / 2.2, rr / 40.0, 1003 + k) + .4 * Noise.soft(cc / 1.1, rr / 14.0, 1005); val bed = Noise.soft(1.0, rr / 3.0, 1008 + k)
                     dot(rr, cc, Px.mul(if (rr < top + 2) hx("#DA8E6C") else Px.mix(hx("#7E3826"), hx("#CE7048"), Scene.smooth(.28, .62, crack)), .90 + .12 * bed + .06 * fh(rr, cc, 1004)), u * .9 + (.5 - crack) * 1.2) } }
-            if (thumb) for (rr in 2 * t + 12..2 * foot + 1) for (cc in 2 * (c0 - w) - 7..2 * (c0 - w) - 4 + (if (rr > 2 * t + 34) 1 else 0)) dot(rr, cc, Px.mul(hx("#BE6240"), .8 + .3 * Noise.soft(cc / 1.4, rr / 9.0, 1009)), (cc - 2 * (c0 - w) + 5) * .4)
-            for (r in foot + 1..foot + 9) for (c in c0 - w - (r - foot) * spread / 9 - 1..c0 + w + (r - foot) * spread / 9 + 1) put(r, c, Px.mul(if (Noise.soft(c / 3.0, (r + abs(c - c0) * .2) / 1.6, 1006) > .6) dark else sand, .94 + .1 * hs(r, c, 1007)), if (c > c0) .7 else -.5)
+            if (thumb != 0) { val x0 = if (thumb > 0) 2 * (c0 + w) + 4 else 2 * (c0 - w) - 6; for (rr in 2 * t + 5..2 * foot + 1) for (cc in x0 - (if (rr > 2 * t + 16 && thumb < 0) 0 else 0)..x0 + 2 + (if (rr > 2 * t + 14) 1 else 0)) dot(rr, cc, Px.mul(hx("#BE6240"), .8 + .3 * Noise.soft(cc / 1.4, rr / 9.0, 1009)), (cc - x0 - 1) * .5) }
+            for (rr in 2 * foot + 2..2 * foot + 32) { val q = (rr - 2 * foot) / 26.0; val half = 2 * w + 3 + spread * 2 * q.pow(1.25); for (cc in (2 * c0 - half).toInt()..(2 * c0 + half).toInt()) { val n = Noise.soft(cc / 5.0, (rr + abs(cc - 2 * c0) * .25) / 2.0, 1006); val gul = Noise.soft((cc - 2 * c0) / (1.5 + 3 * q), 1.0 + k, 1013); dot(rr, cc, Px.mul(if (n > .64) dark else sand, .84 + .24 * gul + .06 * fh(rr, cc, 1007)), (cc - 2 * c0) / half * .9 + (gul - .5)) } }
         }
-        hz = .16f; butte(36, 4, 57, 76, 8, 1); hz = .06f; butte(14, 6, 46, 78, 11, 2, true); butte(58, 6, 49, 79, 10, 3); hz = 0f
+        hz = .16f; butte(40, 3, 65, 73, 7, 1, -1); hz = .05f; butte(14, 5, 57, 71, 13, 2, 1); butte(60, 6, 60, 72, 11, 3); hz = 0f
         land(Outline(0, 86, 20, 85, 44, 86, 70, 85), 0, cols, rows, sand, hx("#D88A58"), 1010, .5, flat = 1.6)
         // sage and a dead tree
         for (j in 0..70) { val r = 88 + (hs(j, 1, 1011) * 52).toInt(); val c = (hs(j, 2, 1011) * 70).toInt(); val w = 1 + (r - 88) / 26; for (x in -w..w) put(r, c + x, if (winter && hs(j, x, 5) > .5) snowC else hx("#8A9068")); if (r > 104) put(r - 1, c, hx("#9AA078")) }
@@ -179,8 +191,9 @@ class Patagonien(g: Grid) : Kit(g) {
         val air = 1 - Scene.smooth(1500.0, 24000.0, vis)
         range(Outline(0, 60, 8, 55, 14, 59, 24, 62, 48, 60, 56, 54, 62, 57, 70, 52), hx("#8494A0"), .46 + .2 * air, 1040)
         // needles: steep, warm granite
-        hz = (.12 + .3 * air).toFloat(); val o = Outline(6, 78, 10, 66, 13, 58, 15, 50, 17, 47, 18, 53, 20, 55, 22, 46, 24, 42, 25, 48, 27, 45, 29, 36, 31, 28, 33, 24, 35, 26, 37, 32, 39, 38, 41, 47, 43, 42, 45, 40, 47, 47, 49, 53, 52, 50, 54, 55, 58, 63, 63, 70, 68, 79)
-        for (c in 6..68) for (r in o.at(c).roundToInt() until shore) { val rib = Noise.soft(c / 1.5, r / 14.0, 1042); val ledge = Noise.soft(c / 3.0, (r + c * .5) / 2.0, 1043); val ice = r > 58 + 8 * Noise.soft(c / 4.0, 2.0, 1044) - (if (winter) 5 else 0); put(r, c, if (ice && ledge > .26 || ledge > .8) snowC else Px.mul(if (rib > .6) hx("#8E7A6E") else hx("#C0A690"), .92 + .14 * hs(r, c, 1045)), if (rib > .52) .9 else -.7) }
+        hz = (.12 + .3 * air).toFloat(); val o = Outline(0, 74, 5, 66, 8, 59, 9, 55, 10, 60, 12, 54, 13, 52, 14, 58, 17, 60, 19, 54, 21, 48, 23, 42, 24, 41, 25, 46, 27, 53, 29, 55, 31, 49, 32, 42, 33, 35, 35, 31, 37, 29, 39, 30, 41, 33, 42, 39, 44, 46, 45, 52, 47, 53, 49, 49, 51, 47, 53, 52, 55, 51, 57, 50, 59, 55, 62, 60, 66, 64, 70, 69)
+        for (cc in 0 until hc) for (rr in (o.at(cc / 2.0) * 2 + 1.8 * Noise.soft(cc / 1.8, 1.0, 1041)).roundToInt() until hsh) { val c = cc / 2.0; val r = rr / 2.0; val rib = .6 * Noise.soft(cc / 3.4, rr / 34.0, 1042) + .4 * Noise.soft(cc / 1.5, rr / 13.0, 1043); val ledge = Noise.soft(cc / 6.0, (rr + cc * .4) / 2.6, 1046); val ice = Scene.smooth(53.0, 64.0, r + 6 * (Noise.soft(c / 4.0, 2.0, 1044) - .5) + (if (winter) 4 else 0))
+            dot(rr, cc, if (ledge > .84 - .62 * ice) Px.mul(snowC, .92 + .1 * rib) else Px.mul(Px.mix(hx("#83726A"), hx("#CDB49C"), Scene.smooth(.30, .64, rib)), .93 + .12 * fh(rr, cc, 1045)), (.48 - rib) * 2.6 + (if (c > 38 && c < 46) .4 else 0.0)) }
         // the glacier tongue, moraine, woods of lenga
         for (rr in 130..161) for (cc in 56 - (rr - 130) / 3..84 + (rr - 130) / 3) { val m = 2.5 * Noise.soft(rr / 4.0, if (cc < 70) 1.0 else 2.0, 1047); if (cc < 56 - (rr - 130) / 3 + m || cc > 84 + (rr - 130) / 3 - m) continue; val crev = Noise.soft(cc / 5.0, rr / 1.3 + abs(cc - 70) * .12, 1046); dot(rr, cc, if (crev > .66) hx("#8EBED2") else Px.mul(hx("#E8F1F4"), .92 + .1 * crev)) }
         hz = .04f; val m = Outline(0, 71, 12, 74, 24, 79, 34, 81, 46, 80, 58, 75, 70, 70); land(m, 0, cols, shore, hx("#9A9284"), hx("#847C70"), 1048); hz = 0f

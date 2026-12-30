@@ -98,18 +98,16 @@ class Landwasser(g: Grid) : Kit(g) {
         // the rock face on the right
         hz = 0f; val face = Outline(43, 60, 45, 52, 48, 46, 53, 41, 60, 38, 70, 35)
         for (c in 43 until cols) for (r in face.at(c).roundToInt()..112 - (c - 43) / 2) {
-            val q = Noise.clouds(c / 3.0, r / 7.0, 247); val bush = Noise.soft(c / 2.4, r / 2.0, 248) > .80
-            put(r, c, if (bush) (if (white) snowC else hx("#56743E")) else Px.mul(if (q > .55) hx("#D2C2A2") else if (q < .4) hx("#857966") else hx("#AFA28A"), .92 + .14 * hs(r, c, 249)), if (q > .5) -.8 else .7)
+            for (y in 0..1) for (x in 0..1) { val cc = 2 * c + x; val rr = 2 * r + y; val q = .55 * Noise.soft(cc / 5.0, rr / 26.0, 247) + .45 * Noise.soft(cc / 1.8, rr / 7.0, 246); val shelf = Noise.soft(cc / 7.0, rr / 2.2, 248)
+                dot(rr, cc, if (shelf > .87) (if (white) snowC else hx("#5E7848")) else Px.mul(Px.mix(hx("#84786A"), hx("#D0C2A6"), Scene.smooth(.30, .62, q)), .93 + .12 * fh(rr, cc, 249)), (.5 - q) * 2.4) }
         }
-        // the viaduct
-        val stone = hx("#CFC5AC")
-        for (c in 0..46) {
-            put(deck, c, if (winter) Px.mul(snowC, .95) else hx("#E0D6BC")); put(deck + 1, c, Px.mul(stone, if (c % 2 == 0) .98 else .90))
-            val m = Math.floorMod(c - 3, 8); val foot = 104 - (abs(c - 25) * .55).toInt()
-            for (r in deck + 2..foot) {
-                val open = when (r) { deck + 2 -> m == 5; deck + 3 -> m in 4..6; else -> m in 3..7 }
-                if (!open || (m == 3 || m == 7) && r > 88 && m == 3) put(r, c, Px.mul(stone, (if (m == 0) 1.0 else if (m == 2) .70 else .88) * (if (hs(r, c, 250) > .7) .92 else 1.0)), if (m == 2) 1.0 else -.4)
-            }
+        // the viaduct: slender piers that widen towards the foot, half round arches, a cornice under the rails
+        val stone = hx("#CFC5AC"); val top = 2 * deck
+        for (cc in 0..93) {
+            for (rr in top..top + 4) dot(rr, cc, if (rr == top) (if (winter) Px.mul(snowC, .95) else hx("#E4DCC4")) else if (rr == top + 2) Px.mul(stone, .66) else Px.mul(stone, .92 + .08 * fh(rr, cc / 3, 250)), .1)
+            val m = Math.floorMod(cc - 6, 19); val d = min(m, 19 - m); val side = if (m <= 9) 1 else -1; val foot = 209 - (abs(cc / 2 - 25) * 1.1).toInt()
+            for (rr in top + 5..foot) { val pier = 2.3 + (rr - top) * .022; val y = top + 14.0 - rr; val open = if (y > 0) { val x = 9.5 - d; x * x + y * y < 7.4 * 7.4 } else d > pier
+                if (!open) dot(rr, cc, Px.mul(stone, (.90 + .10 * fh(rr / 2, cc / 3 + rr / 2 % 2, 251)) * (if (rr % 4 == 0) .92 else 1.0) * (if (side > 0 && d > pier - 1.6 || y > 0 && side > 0 && d > 3) .74 else 1.0)), if (side > 0) .9 else -.6) }
         }
         for (r in 61..66) for (c in 45..49) put(r, c, Px.mul(hx("#BDB094"), .96)); for (r in 62..65) for (c in 46..48) put(r, c, hx("#181A1C"))
         g.rail = intArrayOf(deck - 1, 0, 46)
@@ -122,14 +120,14 @@ class Lofoten(g: Grid) : Poster(g) {
     override val chop get() = 0.05
     override fun scene() {
         val air = 1 - Scene.smooth(1500.0, 24000.0, vis)
-        peak(Outline(40, 78, 48, 66, 55, 54, 60, 47, 63, 43, 66, 48, 70, 55), 63.0, 43.0, -.1, (.42 + .3 * air).toFloat(), 60, shore)
-        peak(Outline(20, 78, 27, 66, 33, 54, 38, 45, 42, 38, 44, 36, 47, 42, 51, 49, 56, 60, 62, 72, 66, 78), 44.0, 36.0, .12, (.24 + .3 * air).toFloat(), 80, shore)
-        peak(Outline(-1, 52, 3, 46, 8, 41, 12, 33, 15, 38, 18, 45, 23, 54, 28, 65, 34, 75, 38, 79), 12.0, 33.0, .16, (.10 + .25 * air).toFloat(), 90, shore)
+        peak(Outline(-1, 50, 2, 46, 5, 49, 8, 45, 11, 51, 14, 49, 18, 58, 23, 67, 29, 78), 8.0, 45.0, -.1, (.38 + .3 * air).toFloat(), 60, shore, min(snowLine, .62), .10)
+        peak(Outline(36, 78, 40, 68, 44, 60, 47, 53, 49, 54, 52, 47, 54, 49, 57, 43, 59, 46, 62, 41, 65, 45, 67, 43, 70, 48), 57.0, 43.0, .1, (.24 + .3 * air).toFloat(), 80, shore, min(snowLine, .60), .10)
+        peak(Outline(6, 79, 13, 73, 18, 66, 22, 57, 25, 48, 27, 40, 29, 34, 31, 31, 33, 34, 35, 41, 37, 46, 40, 48, 43, 53, 47, 62, 53, 71, 60, 79), 31.0, 31.0, .10, (.08 + .25 * air).toFloat(), 90, shore, min(snowLine, .66), .16)
         hz = 0f
         for (c in 0 until cols) { val h = 1 + (2.2 * Noise.soft(c / 5.0, 3.0, 251)).toInt(); for (i in 0..h) put(shore - 1 - i, c, if (winter && i > 0) snowC else if (i == 0) hx("#6E675C") else hx("#8A9058"), .2) }
-        val pal = mapOf('n' to hx("#5A6266"), 'R' to hx("#B4342A"), 'f' to hx("#F0EADC"), 'Y' to hx("#D8A440"), 'd' to hx("#F0EADC"), 'p' to hx("#4E3E32"))
-        val cabin = arrayOf("...nn...", "..nnnn..", ".nnnnnn.", "nnnnnnnn", ".fRoRoRf", ".fRRRRRf", ".pppppp.", ".p..p.p."); val slim = arrayOf("..n...", ".nnn..", "nnnnn.", ".RoR..", ".RRR..", ".ppp..", ".p.p..")
-        for ((r, c) in listOf(79 to 9, 78 to 32, 79 to 65)) art(r, c, arrayOf("..nn..", ".nnnn.", "nnnnnn", ".RoRo.", ".RRRR."), if (c == 32) pal + ('R' to pal.getValue('Y')) else pal)
+        val pal = mapOf('n' to hx("#5A6266"), 'N' to hx("#535B60"), 'R' to hx("#B4342A"), 'f' to hx("#F0EADC"), 'Y' to hx("#D8A440"), 'd' to hx("#F0EADC"), 'p' to hx("#4E3E32"))
+        val cabin = arrayOf("...nn...", "..nnnn..", ".NNNNNN.", "NNNNNNNN", ".fRoRoRf", ".fRRRRRf", ".pppppp.", ".p..p.p."); val slim = arrayOf("..n...", ".nnn..", "NNNNN.", ".RoR..", ".RRR..", ".ppp..", ".p.p..")
+        for ((r, c) in listOf(79 to 9, 78 to 32, 79 to 65)) art(r, c, arrayOf("..nn..", ".nnnn.", "NNNNNN", ".RoRo.", ".RRRR."), if (c == 32) pal + ('R' to pal.getValue('Y')) else pal)
         art(84, 0, cabin, pal); art(85, 12, cabin, pal); art(84, 22, slim, pal + ('R' to pal.getValue('Y'))); art(85, 37, cabin, pal); art(84, 47, slim, pal); art(85, 55, cabin, pal)
         // the jetty between them, lamps, a rock in front
         for (c in 28..36) put(shore + 1, c, if (winter) Px.mul(snowC, .95) else hx("#947A58")); for (c in listOf(29, 32, 35)) put(shore + 2, c, pal.getValue('p'))

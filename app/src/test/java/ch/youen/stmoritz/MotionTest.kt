@@ -167,6 +167,7 @@ class MotionTest {
             frames("po_$p", inp(day, summer, 7, 15, p, false, snowD = 0.0, ice = 0.0), List(3) { day / 120_000 * 120_000 + 24_500 + it * 3_300L })
             frames("po_${p}n", inp(nt, clear, 12, 20, p, false, snowD = .1, ice = 0.0), List(2) { nt / 120_000 * 120_000 + 24_500 + it * 3_300L })
         }
+        frames("po_zug", inp(day, summer, 7, 15, 32, false, snowD = 0.0, ice = 0.0), listOf(5L, 10L, 14L).map { day / 57_000 * 57_000 + it * 1000 })
         frames("po_start", inp(day, summer, 7, 15, Place.STARTPLATZ, snowD = 0.0, ice = 0.0), listOf(20L, 31L, 36L, 43L, 48L, 60L).map { day / 90_000 * 90_000 + it * 1000 })
         frames("po_startn", inp(nt, clear, 12, 20, Place.STARTPLATZ, snowD = 0.0, ice = 0.0), listOf(20L, 34L, 42L).map { nt / 90_000 * 90_000 + it * 1000 })
     }

@@ -122,23 +122,32 @@ object Scene {
 
         for (r in 0 until rows) { val v = Px.mix(skyTop, skyLow, (r.toDouble() / shore).pow(1.3)); for (c in 0 until cols) col[r * cols + c] = v }
 
-        // distant range, hazy, with snowy peaks
+        // like the view across the lake: one far snowy peak, then low, round, wooded hills with clearings
         val walk = Random(8); var drift = 0.0
-        val jag = DoubleArray(cols) { drift = (drift + (walk.nextDouble() - .5) * 1.6).coerceIn(-2.5, 2.5); drift }
+        val jag = DoubleArray(cols) { drift = (drift + (walk.nextDouble() - .5) * 1.2).coerceIn(-1.5, 1.5); drift }
+        fun bump(x: Double, at: Double, wd: Double) = exp(-((x - at) / wd).pow(2))
+        run {
+            val peak = IntArray(cols) { c -> val x = xd(c); Y(min(44 + abs(x - 68) * 1.25, 49 + abs(x - 44) * 1.1) + jag[c] * .6) }
+            for (c in 0 until cols) for (r in peak[c] until shore) {
+                val d = r - peak[c]
+                val cap = if (snowAmt > 0) d < L(7) || n(r, c) > .8 else d < 2
+                put(r, c, Px.mix(if (cap) Px.mul(SNOW, .8) else Px.mul(ROCK, .8), skyLow, .5))
+            }
+        }
         val back = IntArray(cols) { c -> val x = xd(c)
-            Y(minOf(35 + abs(x - 48) * .75 + abs(sin(x * .9)) * 1.5, 41 + abs(x - 22) * 1.4, 38 + abs(x + 9) * .9, 44 + abs(x - 77) * 1.6) + jag[c]) }
+            Y(57 - 6 * bump(x, 58.0, 13.0) - 4 * bump(x, 34.0, 10.0) - 3 * bump(x, 74.0, 8.0) + .8 * sin(x / 3.1) + jag[c] * .4) }
         for (c in 0 until cols) for (r in back[c] until shore) {
-            val d = r - back[c]
-            val cap = if (snowAmt > 0) d < L(6) + (c * 5 % 3) || (n(r, c) > .85 && d < L(16)) else d < 2
-            put(r, c, Px.mix(if (cap) Px.mul(SNOW, if (c % 2 == 1) .82 else .74) else Px.mul(ROCK, .8), skyLow, .35))
+            val clearing = snowAmt > 0 && (n(r, c) > .87 || (yd(r) in 60.0..64.0 && xd(c) in 46.0..54.0) || (yd(r) in 58.0..61.0 && xd(c) in 64.0..69.0))
+            put(r, c, Px.mix(if (clearing) Px.mul(SNOW, .8) else Px.mul(FIR, if ((r + c) % 3 != 0) .95 else .75), skyLow, .25))
         }
-        // front range
-        val far = IntArray(cols) { c -> val x = xd(c); Y(minOf(52 + abs(x - 52) * 1.3, 56 + abs(x - 32) * .8, 62 + abs(x - 8) * .9, 57 + abs(x - 71) * 1.7) + jag[(c + 31) % cols] * .5) }
+        val far = IntArray(cols) { c -> val x = xd(c); Y(66 - 4 * bump(x, 62.0, 9.0) - 2.5 * bump(x, 44.0, 7.0) + .6 * sin(x / 2.2)) }
         for (c in 0 until cols) for (r in far[c] until shore) {
-            val d = r - far[c]
-            val cap = if (snowAmt > 0) d < L(5) + (c * 5 % 3) || (n(r, c) > .86 && d < L(20)) else d < 2
-            put(r, c, if (cap) Px.mul(SNOW, if (c % 2 == 1) .85 else .75) else Px.mul(ROCK, if ((r + c) % 4 != 0) .85 else 1.0))
+            val clearing = snowAmt > 0 && n(r, c) > .9
+            put(r, c, if (clearing) Px.mul(SNOW, .85) else Px.mul(FIR, if ((r + c) % 4 != 0) 1.0 else .8))
+            if (r == far[c] && c % 2 == 0 && snowAmt > 0) put(r, c, Px.mul(SNOW, .75))
         }
+        // low cloud on the hills when it is overcast
+        val hillFog = cover > .85
         // forested hill
         val hill = IntArray(cols) { c -> val x = xd(c); Y(40 + max(0.0, x - 4) * .55 + 1.2 * sin(x / 2.3)) - (if (c % 3 == 1) 1 else 0) }
         for (c in 0 until cols) {
@@ -237,6 +246,15 @@ object Scene {
         val capOff = (ltBase - ltTop) / 4
         for (c in lt + capOff - 1..lt + capOff + 3) put(ltTop - 1, c, Px.hx("#6E5040"))
         put(ltTop - 2, lt + capOff + 1, Px.hx("#6E5040"))
+        // the village continues along the right shore
+        val rb = Random(5)
+        var dx = 42
+        while (dx < 76) {
+            val w = 3 + rb.nextInt(3); val h = 3 + rb.nextInt(3); val base = Y(80) + rb.nextInt(3)
+            block(X(dx), base, w, h, pid++, rb.nextDouble() < .6)
+            dx += w + 1 + rb.nextInt(2)
+        }
+        block(X(47), Y(79), 7, 6, pid++, false); block(X(66), Y(79), 6, 5, pid++, false)
         // lakeside: houses, a hotel on the right, small firs
         for (d in intArrayOf(-6, 1, 7, 30, 50)) block(X(d), shore - 2, 5, 4, pid++, true)
         block(X(56), shore - 2, 8, 7, pid++, false)
@@ -288,6 +306,21 @@ object Scene {
                     if (lakeState == 1 && r > floes && n(r, c) > .62 - (r - floes) * .011) v = Px.mix(v, SNOW, .4 + .3 * n(r - 1, c))
                     put(r, c, v, WATER)
                 }
+            }
+        }
+        // a snowy fir branch reaching in from the left, between shore and widget, like in the videos
+        run {
+            val r0 = min(rows - 2, shore + 30); val len = 20; val br = Random(13)
+            for (k in 0 until len) {
+                val r = r0 - (k * .45).toInt(); val c = k
+                put(r, c, Px.hx("#2E2820"))
+                val tw = (4 - k / 6).coerceAtLeast(1)
+                for (side in intArrayOf(-1, 1)) for (j in 1..tw) {
+                    val rr = r + side * j; val cc = c + (j + 1) / 2
+                    put(rr, cc, if ((j + k) % 2 == 0) Px.hx("#1A3C2A") else Px.hx("#143222"))
+                    if (side < 0 && snowAmt > 0 && br.nextDouble() < .7) put(rr - 1, cc, Px.mul(SNOW, 1.05 - br.nextDouble() * .2))
+                }
+                if (snowAmt > 0 && br.nextDouble() < .5) put(r - 1, c, Px.mul(SNOW, 1.1))
             }
         }
         // reflections of the lights, shimmering streaks
@@ -381,6 +414,7 @@ object Scene {
                 if (f > .3) { v = Px.mix(v, cloudCol, .4 + .5 * min(1.0, f)); if (sz == SIZE_SMALL) sz = SIZE_NORMAL }
             }
             if (fog && kind[i] != LIGHT && abs(r - fogMid) < fogHalf) v = Px.mix(v, fogCol, .85 * max(0.0, 1 - abs(r - fogMid) / fogHalf))
+            else if (hillFog && kind[i] != LIGHT && abs(r - Y(58)) < L(7)) v = Px.mix(v, fogCol, .6 * max(0.0, 1 - abs(r - Y(58)) / L(7).toDouble()))
             vc[i] = v; vsz[i] = sz
         }
 

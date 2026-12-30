@@ -137,17 +137,17 @@ class SceneRenderer(private val ctx: Context, private val onReady: () -> Unit) {
             val bodies = intArrayOf(Px.hx("#B8322A"), Px.hx("#2B5FA8"), Px.hx("#E8E2D0"), Px.hx("#2F6B46"))
             val cars = (0 until 4).map { i -> val a = base + i * 1.57 + i * 0.2; Triple(a, cy + ay * .9 * sin(a), i) }.sortedBy { it.second }
             for ((a, py, i) in cars) {
-                val px = cx - 3.5 + ax * .9 * cos(a)
+                val px = cx - 2.5 + ax * .9 * cos(a)
                 val dirx = if (sin(a) > 0) -1 else 1
                 val x = (px * pp).toFloat(); val y = (py * pp + pp / 2).toFloat()
                 val body = if (d.night) Px.mul(bodies[i], .55) else bodies[i]
                 val r = rd * 1.1f
-                for (k in 0 until 8) dot(c, x + k * pp, y, r, body)
-                for (k in 2 until 6) dot(c, x + k * pp, y - pp, r, if (k == 2 || k == 5) Px.mul(body, .8) else Px.mul(Px.hx("#9CB0B8"), if (d.night) .5 else 1.0))
-                for (k in intArrayOf(1, 6)) dot(c, x + k * pp, y + pp, r, Color.rgb(20, 20, 20))
-                val front = x + if (dirx > 0) 7 * pp else 0f; val back = x + if (dirx > 0) 0f else 7 * pp
+                for (k in 0 until 6) dot(c, x + k * pp, y, r, body)
+                for (k in 1 until 5) dot(c, x + k * pp, y - pp, r, if (k == 1 || k == 4) Px.mul(body, .8) else Px.mul(Px.hx("#9CB0B8"), if (d.night) .5 else 1.0))
+                for (k in intArrayOf(1, 4)) dot(c, x + k * pp, y + pp, r, Color.rgb(20, 20, 20))
+                val front = x + if (dirx > 0) 5 * pp else 0f; val back = x + if (dirx > 0) 0f else 5 * pp
                 dot(c, back, y, r, Px.hx("#FF4A3C")); dot(c, front, y, r, Px.hx("#FFF6D8"))
-                if (d.night) for (k in 1 until 8) {
+                if (d.night) for (k in 1 until 7) {
                     paint.alpha = ((0.55 - k * 0.07) * 255).toInt().coerceAtLeast(0)
                     for (dy in -(k / 3)..(k / 3)) { paint.color = Px.hx("#FFF6D8"); paint.alpha = ((0.5 - k * 0.06) * 255).toInt().coerceAtLeast(0); c.drawCircle(front + dirx * k * pp, y + dy * pp, rd, paint) }
                     paint.alpha = 255

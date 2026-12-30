@@ -32,6 +32,9 @@ class Forecast(
     private val times: LongArray, private val hours: List<Wx>,
     private val sunrises: LongArray, private val sunsets: LongArray,
 ) {
+    /** The last hour the forecast knows. */
+    val until: Long get() = times.lastOrNull() ?: 0L
+
     /** The weather at time t: the current block near now, else the hour that t falls in. */
     fun at(t: Long): Wx {
         if (kotlin.math.abs(t - currentAt) < 45 * 60_000L && kotlin.math.abs(t - System.currentTimeMillis()) < 45 * 60_000L) return current
@@ -226,20 +229,22 @@ object WeatherRepo {
         else -> "cloud"
     }
 
-    /** Today's slots: now, every 3 hours, sunrise and sunset; at most 6. */
-    fun todaySlots(f: Forecast, now: Long): List<Slot> {
-        val cal = Calendar.getInstance().apply { timeInMillis = now; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
-        val dayStart = cal.timeInMillis
+    /** The next slots: now, every 3 hours, sunrise and sunset, on into tomorrow, so that there are always 6 while the forecast reaches. */
+    fun nextSlots(f: Forecast, now: Long): List<Slot> {
+        fun midnight(day: Int) = Calendar.getInstance().apply { timeInMillis = now; add(Calendar.DAY_OF_YEAR, day); set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
         val list = mutableListOf<Slot>()
         fun label(t: Long): String { val c = Calendar.getInstance().apply { timeInMillis = t }; return "%d:%02d".format(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)) }
         fun day(t: Long) = Astro.sun(t, f.lat, f.lon).alt > -0.8
         list += Slot(now, SlotKind.NOW, f.at(now), "Jetzt", iconFor(f.at(now), day(now)))
-        for (h in 0..21 step 3) {
-            val t = dayStart + h * 3_600_000L
-            if (t > now + 20 * 60_000L) list += Slot(t, SlotKind.HOUR, f.at(t), label(t), iconFor(f.at(t), day(t)))
+        for (d in 0..1) {
+            for (h in 0..21 step 3) {
+                val t = midnight(d).apply { set(Calendar.HOUR_OF_DAY, h) }.timeInMillis
+                if (t > now + 20 * 60_000L && t <= f.until) list += Slot(t, SlotKind.HOUR, f.at(t), label(t), iconFor(f.at(t), day(t)))
+            }
+            val start = midnight(d).timeInMillis
+            f.sunriseOn(start)?.let { if (it > now) list += Slot(it, SlotKind.RISE, f.at(it), label(it), "rise") }
+            f.sunsetOn(start)?.let { if (it > now) list += Slot(it, SlotKind.SET, f.at(it), label(it), "set") }
         }
-        f.sunriseOn(dayStart)?.let { if (it > now) list += Slot(it, SlotKind.RISE, f.at(it), label(it), "rise") }
-        f.sunsetOn(dayStart)?.let { if (it > now) list += Slot(it, SlotKind.SET, f.at(it), label(it), "set") }
         return list.sortedBy { it.time }.take(6)
     }
 

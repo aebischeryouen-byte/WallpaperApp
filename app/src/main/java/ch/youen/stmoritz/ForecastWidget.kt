@@ -38,7 +38,7 @@ class ForecastWidget : AppWidgetProvider() {
             if (ids.isEmpty()) return
             val f = WeatherRepo.load(ctx)
             val now = System.currentTimeMillis()
-            val slots = if (f != null) WeatherRepo.todaySlots(f, now) else emptyList()
+            val slots = if (f != null) WeatherRepo.nextSlots(f, now) else emptyList()
             val sel = if (SceneBus.previewActive(now)) SceneBus.previewSlot else -1
             val rv = RemoteViews(ctx.packageName, R.layout.widget_forecast)
             for (i in 0 until 6) {

@@ -311,6 +311,11 @@ class LakeView(private val g: Grid) {
             intArrayOf(738, 800, 764, 842), intArrayOf(462, 512, 742, 806), intArrayOf(716, 880, 896, 948), intArrayOf(984, 1096, 846, 902))
         fun free(x: Int, base: Int, w: Int, h: Int) = big.none { val a = cx(it[0]); val b = cx(it[1]); x < b && x + w > a && base > ry(it[2]) && base - h - 1 < ry(it[3]) }
 
+        // behind the tower of the palace stand trees, so its roof is seen well
+        fun behindPalace(x: Int, b: Int, w: Int) = b < ry(860) && b > ry(860) - Palace.fine.size - 2 && x <= cx(866) + 6 && x + w > cx(866) - 6
+        for ((dc, b, th) in listOf(Triple(-10, 716, 8), Triple(-7, 738, 10), Triple(-4, 716, 9), Triple(-2, 700, 8), Triple(2, 706, 8), Triple(5, 722, 9), Triple(8, 736, 9), Triple(11, 716, 7), Triple(-6, 694, 7), Triple(5, 692, 6)))
+            thing(ry(b)) { tree(ry(b), cx(866) + dc, th, if (dc == -4 || dc == 8) 1 else 0, .3 + .1 * (dc and 3), .03f) }
+
         val rnd = Random(21)
         var base = ry(612)
         while (base < shore - 5) {
@@ -321,7 +326,7 @@ class LakeView(private val g: Grid) {
                 val inside = y > townTop.at(x) + 8 && y > townTop.at(x + w / s) + 8
                 val dens = when { x > 1640 -> .22; x in 1240.0..1640.0 && y > 850 -> .40; x in 760.0..1640.0 -> .80; x < 720 && y < 880 -> .62; else -> .72 }
                 val go = rnd.nextDouble(); val id = pid++; val b = base + rnd.nextInt(2)
-                if (inside && go < dens && free(c, b, w, h) && !(x > 1110 && b > shore - 9)) { val cc = c; thing(b) { house(cc, b, w, h, wall, gable, id) } }
+                if (inside && go < dens && free(c, b, w, h) && !(x > 1110 && b > shore - 9)) { val cc = c; if (!behindPalace(c, b, w)) thing(b) { house(cc, b, w, h, wall, gable, id) } }
                 else if (inside && rnd.nextDouble() < .75 && !(x > 1110 && b > shore - 8)) { val cc = c + 2; val th = 4 + rnd.nextInt(4); val q = rnd.nextDouble(); if (free(cc - 1, b, 3, th)) thing(b) { tree(b, cc, th, if (q > .55) 1 else 0, q, .02f) } }
                 c += w + rnd.nextInt(4)
             }
@@ -333,22 +338,16 @@ class LakeView(private val g: Grid) {
             if (y < 940) { val r = ry0(y); val c = cx(x); thing(r + 1) { hz = .02f; lamp(r, c, if (q == 0) amber else if (q == 1) pale else warm, .55 + .15 * q, 6) } }
         }
 
-        // Badrutt's Palace: a long stone house with gables, the tower with its steep green roof edged with lamps
+        // Badrutt's Palace. In the evening gold runs along the edges of the tower roof, white light stands on its foot, the right end is lit amber
         thing(ry(862)) {
-            val a = cx(818); val b = cx(1004); val bs = ry(860); val stone = Px.hx("#B49C7C")
-            house(a, bs, b - a, 9, stone, false, 7001, .82)
-            hz = .02f
-            for ((gc, gw) in listOf(a + 12 to 2, b - 4 to 2)) for (i in 0..gw) for (c in gc - i..gc + i) put(bs - 12 + i, c, if (i == gw) stone else if (winter) snowC else Px.hx("#6A4A3C"))
-            val tc = cx(866); val tb = bs - 9; val tt = tb - 5
-            for (r in tt until tb + 3) for (c in tc - 2..tc + 2) put(r, c, Px.mul(stone, if (c == tc + 2) .72 else 1.04))
-            for (r in tt + 1 until tb + 2 step 2) for (c in intArrayOf(tc - 1, tc + 1)) window(r, c, 7100 + r * 3 + c)
-            for (i in 0..5) { val hw = i * 4 / 5; for (c in tc - hw..tc + hw) put(tt - 6 + i, c, Px.mul(Px.hx("#4E7A66"), if (c > tc) .74 else 1.0)) }
-            put(tt - 7, tc, Px.hx("#8A8478"))
-            if (lampsOn > .3) for (i in 0..5) { val hw = i * 4 / 5; lamp(tt - 6 + i, tc - hw, WARM, .4, 4); lamp(tt - 6 + i, tc + hw, WARM, .4, 4) }
-            lamp(bs - 1, cx(990), amber, 1.6, 9); lamp(bs - 1, cx(822), pale, .9, 7)
+            hz = .02f; val r0 = ry(860) - Palace.fine.size; val c0 = cx(866) - 4
+            Palace.draw(Palace.fine, r0, c0, if (winter) snowC else null, 1.0, 0.0, { r, c, v -> put(r, c, v) }) { r, c, id -> window(r, c, 7001 * 40 + id) }
+            if (lampsOn > .3) for ((r, c) in listOf(1 to 4, 2 to 3, 3 to 3, 4 to 2, 5 to 1, 6 to 0, 2 to 5, 3 to 5, 4 to 6, 5 to 7, 6 to 8)) lamp(r0 + r, c0 + c, WARM, .30, 3)
+            lamp(r0 + 6, c0 + 4, cool, .75, 5); lamp(r0 + 16, c0 + 19, amber, 1.5, 9); lamp(r0 + 16, c0 + 4, pale, .8, 7)
+            for (r in r0 + 11 until r0 + Palace.fine.size) if (free0(r, c0 + 22)) put(r, c0 + 22, Px.mul(g.col[r * cols + c0 + 22], .72))
         }
         // the white hotel beside it with the bright square
-        thing(ry(822)) { house(cx(1020), ry(820), cx(1130) - cx(1020), 7, Px.hx("#E4D8C2"), true, 7002, .7); lamp(ry(776), cx(1124), WARM, 1.8, 9); lamp(ry(822), cx(1062), warm, 1.0, 7) }
+        thing(ry(822)) { house(cx(1058), ry(820), cx(1158) - cx(1058), 7, Px.hx("#E4D8C2"), true, 7002, .7); lamp(ry(776), cx(1152), WARM, 1.8, 9); lamp(ry(822), cx(1100), warm, 1.0, 7) }
         // the Kulm on the right, its long front lit from below
         thing(ry(742)) { val a = cx(1456); val b = cx(1602); house(a, ry(738), b - a, 7, Px.hx("#E8D2A4"), false, 7003, .75); hz = .02f; for (c in a + 1 until b step 4) if (lampsOn > .3) lamps += Lamp(ry(738) - 1.0, c.toDouble(), .55 * lampsOn, 1.0, .72, .38, 6); lamp(ry(742), cx(1548), amber, 1.1, 8) }
         // the leaning tower: it stands a little askew

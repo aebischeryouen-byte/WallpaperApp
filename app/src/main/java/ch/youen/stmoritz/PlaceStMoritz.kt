@@ -91,7 +91,9 @@ fun Grid.stMoritz() {
         // low gable roofs under snow, a chimney now and then; hotels with a cornice, an attic floor and floor bands.
         val plaster = intArrayOf(Px.hx("#E2D9C6"), Px.hx("#D8C7A6"), Px.hx("#E6DFD2"), Px.hx("#CDB08C"), Px.hx("#D6C2B4"), Px.hx("#C9BFA9"))
         val glass = Px.hx("#2B3440")
+        val palR = Y(74) - Palace.coarse.size + 1; val palC = X(14.4)                          // Badrutt's Palace stands here, nothing hides behind it
         fun block(c0: Int, base: Int, w: Int, h: Int, pid: Int, pitch: Boolean) {
+            if (base < Y(76) + 1 && base > palR && c0 <= palC + 15 && c0 + w > palC - 1) return
             val wall = Px.mul(plaster[Math.floorMod(pid * 7 + 3, plaster.size)], .72)
             val hotel = !pitch && h >= 5
             for (r in base - h until base) for (c in c0 until c0 + w) {
@@ -147,22 +149,20 @@ fun Grid.stMoritz() {
             block(X(cd), Y(base), L(w) or 1, L(h), front, pitched)
             cd += w + rt.nextInt(2)
         }
-        // the palace hotel: mansard roof and a broad square tower with a wide pointed roof
-        val gx = X(18); val gw = L(8) or 1; val gb = Y(74); val gh = L(7)
-        block(gx, gb, gw, gh, pid++, false)
-        val gt = gb - gh
-        for (c in gx - 1..gx + gw) { put(gt - 1, c, SLATE_D); put(gt - 2, c, SLATE); put(gt - 3, c, snowOr(gt, c, Px.mul(SNOW, .9), SLATE)) }
-        for (c in gx + 1 until gx + gw - 1 step 3) win(gt - 1, c, 990 + c)
-        val tw = 4; val tx0 = gx + gw - tw - 1; val tTop = gt - 7
-        for (r in tTop until gt) for (c in tx0 until tx0 + tw) put(r, c, Px.mul(FACADE, if (c < tx0 + tw / 2) .7 else .58))
-        win(tTop + 2, tx0 + 1, 981); win(tTop + 2, tx0 + 2, 982); win(tTop + 4, tx0 + 1, 983)
-        val roofH = 5
-        for (i in 0 until roofH) {                                   // wide pyramid roof, from 7 dots down to 1
-            val half = (roofH - 1 - i) * 2 / (roofH - 1) + (if (i == 0) 1 else 0)
-            val mid = tx0 + tw / 2
-            for (c in mid - half..mid + half) put(tTop - 1 - i, c, if (i == 0 && snowAmt > 0) Px.mul(SNOW, .85) else if (c <= mid) SLATE else SLATE_D)
+        // Badrutt's Palace, between the church and the leaning tower
+        pid++
+        Palace.draw(Palace.coarse, palR, palC, if (snowAmt > 0) Px.mul(SNOW, 1.05) else null, .94, .24, { r, c, v -> put(r, c, v) }) { r, c, id ->
+            win(r, c, 980 + id); val i = r * cols + c; if (i in kind.indices && kind[i] == LAND) col[i] = glass
         }
-        put(tTop - 1 - roofH, tx0 + tw / 2, Px.hx("#6A6A6A"))
+        // in the evening the tower roof is lit: green with golden edges, white at its foot
+        if (night) {
+            for (i in 1..5) for ((j, ch) in Palace.coarse[i].withIndex()) if (ch in "GgewR" && j < 7) {
+                val row = Palace.coarse[i]; val edge = j == 0 || row[j - 1] == '.' || row[j + 1] == '.' || j == 6
+                put(palR + i, palC + j, if (edge) Px.hx("#D8B24E") else if (i == 5) Px.hx("#CFE0B4") else Px.hx("#3E8A62"), LIGHT)
+                if (edge) lights += doubleArrayOf((palR + i).toDouble(), (palC + j).toDouble(), .5)
+            }
+            lights += doubleArrayOf(palR + 13.0, palC + 13.0, .9)
+        }
         // village church: slim tower with a needle spire, in scale with the houses
         val ch = X(11)
         val chTop = Y(62); val chBase = Y(73)

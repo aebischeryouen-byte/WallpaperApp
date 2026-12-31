@@ -44,6 +44,8 @@ object Opened {
 
 /** Messages inside the app process: a tap on the widget, new weather. */
 object SceneBus {
+    /** The time the app shows; the pictures for the store set another one. */
+    @Volatile var clock: () -> Long = { System.currentTimeMillis() }
     @Volatile var previewAt = 0L          // time shown in the preview
     @Volatile var previewUntil = 0L       // when the preview ends
     @Volatile var previewSlot = -1

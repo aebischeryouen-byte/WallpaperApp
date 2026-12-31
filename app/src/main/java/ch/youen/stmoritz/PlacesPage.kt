@@ -64,7 +64,7 @@ class PlacesPage(private val a: Activity, private val onPick: (Int) -> Unit) {
     }
 
     private fun picture(p: Int): Bitmap {
-        val cal = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 12); set(Calendar.MINUTE, 30) }; val month = cal.get(Calendar.MONTH) + 1
+        val cal = Calendar.getInstance().apply { timeInMillis = SceneBus.clock(); set(Calendar.HOUR_OF_DAY, 12); set(Calendar.MINUTE, 30) }; val month = cal.get(Calendar.MONTH) + 1
         val version = a.packageManager.getPackageInfo(a.packageName, 0).longVersionCode; val mine = "place_${version}_${month}_"
         if (p == 0) a.cacheDir.listFiles()?.filter { it.name.startsWith("place_") && !it.name.startsWith(mine) }?.forEach { it.delete() }
         val file = File(a.cacheDir, "$mine$p.png"); BitmapFactory.decodeFile(file.path)?.let { return it }

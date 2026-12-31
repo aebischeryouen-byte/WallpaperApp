@@ -63,7 +63,7 @@ class ForecastWidget : AppWidgetProvider() {
         /** width and height in dp, 0 if not known. taps: the hours answer to a touch, not so in the preview of the settings. */
         fun build(ctx: Context, id: Int, look: WidgetLook, width: Int, height: Int, taps: Boolean): RemoteViews {
             L.load(ctx)
-            val f = WeatherRepo.load(ctx); val now = System.currentTimeMillis()
+            val f = WeatherRepo.load(ctx); val now = SceneBus.clock()
             val slots = if (f != null) WeatherRepo.nextSlots(f, now, look.count, look.step, look.sun) else emptyList()
             val preview = taps && SceneBus.previewActive(now); val c = WidgetLook.COLORS[look.color].second.map { Px.hx(it) }
             val k = scale(look) * ctx.resources.configuration.fontScale

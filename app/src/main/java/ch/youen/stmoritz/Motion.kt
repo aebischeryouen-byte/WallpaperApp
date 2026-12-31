@@ -208,6 +208,7 @@ class Motion {
         eggs(d, now, t, live, bw, h)
         tapped(d, now, bw)
         if (live && (e.contains("fireworks") || bursts.isNotEmpty())) fireworks(d, now, bw, e.contains("fireworks"))
+        if (live) banner(d, now)               // in front of the rockets, so that it can be read
 
         // snow or rain
         if (d.precip != 0) {
@@ -738,6 +739,22 @@ class Motion {
             sprite(x, d.road - 5, if ((now / 350) % 2 == 0L) nickArt else nickArt2, mapOf('Y' to c("#F4F1E6"), 'G' to c("#E8B33A"), 'R' to c("#C8342A"), 'd' to c("#8A8078"), 'e' to c("#A89C90")), shade = false, clip = 0..38) }
     }
 
+    // ---------- the banner ----------
+    private fun banner(d: SceneDyn, now: Long) {
+        val e = d.events; val cols = d.cols
+        // a small plane pulls a banner with the words chosen; it flies to the left, so that they can be read from the start
+        if (e.contains("banner") && d.text.isNotEmpty()) {
+            if (bannerText != d.text) { bannerText = d.text; bannerRows = Letters.rows(d.text) }
+            val z = if (u > 1.5) 2 else 1; val len = bannerRows[0].length + 4; val way = cols + (len + 20) * z; val pace = 8.5 * z; val round = ((way / pace + 9) * 1000).toLong()
+            val x0 = cols + 2 - ((now % round) / 1000.0 * pace).roundToInt(); val y0 = (15 * u + 1.5 * sin(now / 1400.0)).roundToInt()
+            fun put(x: Int, y: Int, v: Int, light: Boolean = false) { for (a in 0 until z) for (b in 0 until z) { val c = x0 + x * z + a; if (c in -1..cols) cell(c, y0 + y * z + b, v, light = light) } }
+            val day = d.dayness; val cloth = Px.mix(c("#2C3A5A"), c("#F2EBD6"), day); val ink = Px.mix(c("#FFD88A"), c("#A8322A"), day); val body = Px.mix(c("#A8483C"), c("#D8584A"), day)
+            planeArt.forEachIndexed { y, line -> line.forEachIndexed { x, ch -> when (ch) { 'r' -> put(x, y, body); 'w' -> put(x, y, IVORY, true); 'g' -> put(x, y, c("#7A8A90")); 'p' -> if ((now / 70) % 2 == 0L) put(x, y, c("#C8D0D4")) } } }
+            for (x in 11..14) put(x, 3, c("#8A8478"))
+            for (x in 0 until len) { val wave = (.9 * sin(now / 260.0 - x / 5.0)).roundToInt(); for (y in 0 until 7) { val on = y in 1..5 && x in 2 until len - 2 && bannerRows[y - 1][x - 2] == '#'; if (x == len - 1 && y == 3) continue; put(15 + x, y + wave, if (on) ink else cloth, on && day < .4) } }
+        }
+    }
+
     // ---------- fireworks ----------
     private var bannerText = ""; private var bannerRows = listOf(""); private val planeArt = arrayOf("....rr.....", "p...rr...r.", "prrrrwrrrrr", "prrrrrrrrrr", "p.rrrrrr...", "....gg.....", ".....rr....")
     private val FIRE_RINGS = floatArrayOf(1f, .72f, .4f); private val FIRE_LIGHT = intArrayOf(255, 190, 130)
@@ -843,17 +860,6 @@ class Motion {
 val px = (x * pp).toFloat(); val py = ((y - 4) * pp).toFloat(); val lit = Px.mul(col, .75 + .25 * turn)
                 g.dot(px, py, sz, lit); g.dot(px, py + pp, sz, lit); if (turn > -.3) { g.dot(px + pp, py, sz, lit); g.dot(px + pp, py + pp, sz, lit) }          // a leaf of two by two dots turns its edge
             }
-        }
-        // a small plane pulls a banner with the words chosen; it flies to the left, so that they can be read from the start
-        if (e.contains("banner") && d.text.isNotEmpty()) {
-            if (bannerText != d.text) { bannerText = d.text; bannerRows = Letters.rows(d.text) }
-            val z = if (u > 1.5) 2 else 1; val len = bannerRows[0].length + 4; val way = cols + (len + 20) * z; val pace = 8.5 * z; val round = ((way / pace + 9) * 1000).toLong()
-            val x0 = cols + 2 - ((now % round) / 1000.0 * pace).roundToInt(); val y0 = (15 * u + 1.5 * sin(now / 1400.0)).roundToInt()
-            fun put(x: Int, y: Int, v: Int, light: Boolean = false) { for (a in 0 until z) for (b in 0 until z) { val c = x0 + x * z + a; if (c in -1..cols) cell(c, y0 + y * z + b, v, light = light) } }
-            val day = d.dayness; val cloth = Px.mix(c("#2C3A5A"), c("#F2EBD6"), day); val ink = Px.mix(c("#FFD88A"), c("#A8322A"), day); val body = Px.mix(c("#A8483C"), c("#D8584A"), day)
-            planeArt.forEachIndexed { y, line -> line.forEachIndexed { x, ch -> when (ch) { 'r' -> put(x, y, body); 'w' -> put(x, y, IVORY, true); 'g' -> put(x, y, c("#7A8A90")); 'p' -> if ((now / 70) % 2 == 0L) put(x, y, c("#C8D0D4")) } } }
-            for (x in 11..14) put(x, 3, c("#8A8478"))
-            for (x in 0 until len) { val wave = (.9 * sin(now / 260.0 - x / 5.0)).roundToInt(); for (y in 0 until 7) { val on = y in 1..5 && x in 2 until len - 2 && bannerRows[y - 1][x - 2] == '#'; if (x == len - 1 && y == 3) continue; put(15 + x, y + wave, if (on) ink else cloth, on && day < .4) } }
         }
         // paper lanterns rise from the shore and glow
         if (e.contains("lanterns")) for (i in 0 until 9) {

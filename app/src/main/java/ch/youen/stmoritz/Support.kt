@@ -19,7 +19,7 @@ import com.android.billingclient.api.QueryPurchasesParams
 
 /** A voluntary contribution through Google Play. Nothing in the app depends on it. */
 object Support {
-    val products = listOf("support_small", "support_medium", "support_large"); private val names = listOf("Espresso", "Gipfeli dazu", "Fondue"); private val samples = listOf("CHF 2", "CHF 5", "CHF 15")
+    val products = listOf("support_tiny", "support_small", "support_medium", "support_large"); private val names = listOf("Kaugummi", "Espresso", "Gipfeli dazu", "Fondue"); private val samples = listOf("CHF 1", "CHF 2", "CHF 5", "CHF 15")
     private var client: BillingClient? = null; private val found = HashMap<String, ProductDetails>(); private val main = android.os.Handler(android.os.Looper.getMainLooper())
     /** Called on the main thread after a payment has arrived. */
     var thanked: (() -> Unit)? = null; var changed: (() -> Unit)? = null
@@ -58,10 +58,11 @@ object Support {
     }
     fun buy(a: Activity, product: String) { val d = found[product] ?: return; client?.launchBillingFlow(a, BillingFlowParams.newBuilder().setProductDetailsParamsList(listOf(BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(d).build())).build()) }
 
-    /** The three amounts side by side, in the money of the country if Google Play knows them. */
+    /** The amounts, two in a row, in the money of the country if Google Play knows them. */
     fun amounts(a: Activity, onTrial: () -> Unit): View { val u = Ui(a)
-        return u.row(8).apply { products.forEachIndexed { i, id -> val price = found[id]?.oneTimePurchaseOfferDetails?.formattedPrice ?: samples[i]
-            addView(u.column(2, u.text(price, 18, bold = true, own = true).apply { gravity = Gravity.CENTER }, u.text(names[i], 13, Ui.MILD).apply { gravity = Gravity.CENTER }).apply { gravity = Gravity.CENTER; minimumHeight = u.px(68); background = u.touch(u.shape(Ui.GROUND, 14, Ui.BRASS)); u.role(this, "android.widget.Button"); setOnClickListener { if (ready()) buy(a, id) else onTrial() } }, u.share()) } }
+        fun one(i: Int) = u.column(2, u.text(found[products[i]]?.oneTimePurchaseOfferDetails?.formattedPrice ?: samples[i], 18, bold = true, own = true).apply { gravity = Gravity.CENTER }, u.text(names[i], 13, Ui.MILD).apply { gravity = Gravity.CENTER }).apply {
+            gravity = Gravity.CENTER; minimumHeight = u.px(60); setPadding(u.px(6), u.px(6), u.px(6), u.px(6)); background = u.touch(u.shape(Ui.GROUND, 14, Ui.BRASS)); u.role(this, "android.widget.Button"); setOnClickListener { if (ready()) buy(a, products[i]) else onTrial() } }
+        return u.column(8).apply { for (two in products.indices.chunked(2)) addView(u.row(8).apply { two.forEach { addView(one(it), u.share()) } }, u.lp()) }
     }
 }
 
@@ -70,7 +71,7 @@ class SupportActivity : SceneScreen() {
     override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); build() }
     private fun build() {
         val u = ui; val can = Support.ready() || Support.trial(this)
-        val c = u.column(20, u.column(8, u.title("Pixel Panorama unterstützen"), u.text("Die App ist gratis und ohne Werbung, und alle Orte bleiben offen. Wenn sie dir Freude macht, freue ich mich über einen Espresso.", 16, Ui.MILD)))
+        val c = u.column(20, u.column(8, u.title("Pixel Panorama unterstützen"), u.text("Die App ist gratis und ohne Werbung, und alle Orte bleiben offen. Wenn sie dir Freude macht, freue ich mich über einen Kaugummi oder einen Espresso.", 16, Ui.MILD)))
         if (can) c.addView(u.column(10, Support.amounts(this) { thanks(true) }, u.text(if (Support.ready()) "Zahlung einmalig über Google Play, kein Abo" else "Nur zum Ansehen. Es wird nichts bezahlt.", 13, Ui.SOFT).apply { gravity = Gravity.CENTER }), u.lp())
         else c.addView(u.text("Bezahlen geht erst, wenn die App im Play Store ist. Danke für den Gedanken!", 15, Ui.BRASS), u.lp())
         c.addView(u.button("Schliessen", !can) { finish() }, u.lp())

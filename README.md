@@ -46,4 +46,4 @@ The first key in `signing/app.keystore` is public and protects nothing; do not r
 Internet (weather) and approximate location (about once an hour). No ads, no tracking.
 
 ## Play Store
-The workflow "Play Store" (by hand) builds the bundle with the id `ch.youen.pixelpanorama`, the key `play` from the secret `SIGNING` and without the location in the background: `gradle bundleRelease -Pplay`. Products to create in the Play Console, all one-time and consumable: `support_small`, `support_medium`, `support_large`. Privacy: [PRIVACY.md](PRIVACY.md).
+The workflow "Play Store" (by hand) builds the bundle with the id `ch.youen.pixelpanorama`, the key `play` from the secret `SIGNING` and without the location in the background: `gradle bundleRelease -Pplay`. Products to create in the Play Console, all one-time and consumable: `support_tiny`, `support_small`, `support_medium`, `support_large`. Privacy: [PRIVACY.md](PRIVACY.md).

@@ -38,7 +38,7 @@ class SceneView(ctx: Context) : View(ctx) {
     override fun onTouchEvent(e: MotionEvent): Boolean { if (e.action == MotionEvent.ACTION_DOWN) { renderer.tap(e.x, e.y, System.currentTimeMillis()); return true }; return super.onTouchEvent(e) }
     override fun onDraw(canvas: Canvas) {
         val t0 = System.nanoTime()
-        renderer.draw(canvas, System.currentTimeMillis(), true)
+        renderer.draw(canvas, SceneBus.clock(), true)
         SceneBus.app.frame(t0)
         handler.removeCallbacks(tick); handler.postDelayed(tick, (Prefs.frameMs(context) - 10 - (System.nanoTime() - t0) / 1_000_000).coerceAtLeast(4))
     }
@@ -61,7 +61,7 @@ class MainActivity : Screen() {
         set = u.button("Als Hintergrund setzen", true) { setWallpaper() }
         ask = u.row(4).apply {
             background = u.touch(u.shape(Ui.RAISED, 14)); setPadding(u.px(14), u.px(6), u.px(4), u.px(6)); setOnClickListener { startActivity(Intent(this@MainActivity, SupportActivity::class.java)) }; u.role(this, "android.widget.Button")
-            addView(u.icon(R.drawable.ic_heart, Ui.BRASS, 20)); addView(u.column(2, u.text("Gefällt dir die App?", 15, bold = true), u.text("Sie ist gratis und ohne Werbung. Spendier einen Espresso.", 13, Ui.MILD)).apply { setPadding(u.px(10), u.px(4), 0, u.px(4)) }, u.share())
+            addView(u.icon(R.drawable.ic_heart, Ui.BRASS, 20)); addView(u.column(2, u.text("Gefällt dir die App?", 15, bold = true), u.text("Sie ist gratis und ohne Werbung. Schon ein Kaugummi hilft.", 13, Ui.MILD)).apply { setPadding(u.px(10), u.px(4), 0, u.px(4)) }, u.share())
             addView(u.iconButton(R.drawable.ic_close, "Schliessen", Ui.RAISED) { Support.later(this@MainActivity); visibility = View.GONE })
         }
         val sheet = u.column(16, ask, u.row(12).apply { addView(u.column(4, name, weather), u.share()); addView(temp) }, set).apply { background = u.shape(Ui.GROUND, 24); setPadding(u.px(20), u.px(20), u.px(20), u.px(36)); isClickable = true }
@@ -119,7 +119,7 @@ class MainActivity : Screen() {
     override fun onDestroy() { super.onDestroy(); SceneBus.forget(onBus); if (::places.isInitialized) places.close() }
 
     private fun showStatus() {
-        val now = System.currentTimeMillis(); val f = WeatherRepo.load(this); val wx = f?.at(now); val chosen = Prefs.place(this)
+        val now = SceneBus.clock(); val f = WeatherRepo.load(this); val wx = f?.at(now); val chosen = Prefs.place(this)
         name.text = L.t(Place.names[if (chosen >= 0) chosen else Place.near(f?.lat ?: WeatherRepo.ST_MORITZ_LAT, f?.lon ?: WeatherRepo.ST_MORITZ_LON)])
         temp.text = if (wx == null) "" else Prefs.degrees(this, wx.temp)
         weather.text = if (wx == null) L.t("Wetter wird geladen") else L.f("Wetter für %s: %s", WeatherRepo.townName(this), WeatherRepo.words(wx.code)) + if (now - f.fetchedAt > 2 * 3_600_000L) L.f(", Stand %s", DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, L.locale).format(Date(f.fetchedAt))) else ""

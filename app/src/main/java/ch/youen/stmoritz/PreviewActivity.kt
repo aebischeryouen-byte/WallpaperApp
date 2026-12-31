@@ -1,6 +1,5 @@
 package ch.youen.stmoritz
 
-import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.view.Gravity
@@ -27,32 +26,22 @@ abstract class SceneScreen : Screen() {
 
 /** A place nobody has opened yet: four moods, then in. */
 class PreviewActivity : SceneScreen() {
-    private var place = 0
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState); val u = ui; place = intent.getIntExtra("place", 0).coerceIn(0, Place.names.size - 1); val asks = Opened.asks(this)
-        var mood = savedInstanceState?.getInt("mood") ?: 0
-        val moods = u.segments(listOf("Tag", "Abend", "Nacht", "Winter"), mood) { mood = it; intent.putExtra("mood", it); scene.look = Look(place, it) }
+    private var place = 0; private var mood = 0
+    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); place = intent.getIntExtra("place", 0).coerceIn(0, Place.names.size - 1); mood = savedInstanceState?.getInt("mood") ?: 0; build() }
+    private fun build() {
+        val u = ui; val asks = Support.asks(this); val p = Prefs.of(this)
+        val moods = u.segments(listOf("Tag", "Abend", "Nacht", "Winter"), mood) { mood = it; scene.look = Look(place, it) }
         val below = u.column(18, u.column(6, u.title(Place.names[place]), u.text(if (asks) "Dieser Ort ist gratis, wie alle anderen. Wenn dir die App gefällt, kannst du sie unterstützen." else if (place in Place.sheltered) "Dieser Ort ist gratis, wie alle anderen." else "Dieser Ort ist gratis, wie alle anderen. Er zeigt das Wetter, das bei dir gerade ist.", 15, Ui.MILD)))
-        if (asks) below.addView(u.column(10, u.heading("Unterstützen und öffnen"), amounts(this) { startActivity(Intent(this, ThanksActivity::class.java).putExtra("place", place)); open() }), u.lp())
-        below.addView(u.column(10, u.button("Gratis öffnen", true) { open() }.apply { minHeight = u.px(if (asks) 68 else 56) }, if (asks) u.text("Nur zum Ansehen. Es wird nichts bezahlt.", 13, Ui.SOFT).apply { gravity = Gravity.CENTER } else null), u.lp())
-        lay(Look(place, mood), 260, true, moods, below)
+        if (asks) below.addView(u.column(10, u.heading("Unterstützen und öffnen"), Support.amounts(this) { startActivity(Intent(this, ThanksActivity::class.java).putExtra("trial", true)); open() }), u.lp())
+        val foot = u.column(10, u.button("Gratis öffnen", true) { if (asks) p.edit().putInt("opened_free", p.getInt("opened_free", 0) + 1).apply(); open() }.apply { minHeight = u.px(if (asks) 68 else 56) })
+        if (asks) foot.addView(u.text(if (Support.trial(this)) "Nur zum Ansehen. Es wird nichts bezahlt." else "Zahlung einmalig über Google Play, kein Abo", 13, Ui.SOFT).apply { gravity = Gravity.CENTER }, u.lp())
+        if (asks && p.getInt("opened_free", 0) >= 3) foot.addView(u.text("Nicht mehr fragen", 15, Ui.SAGE, true).apply { gravity = Gravity.CENTER; minHeight = u.px(48); u.role(this, "android.widget.Button"); setOnClickListener { Support.never(this@PreviewActivity); open() } }, u.lp())
+        below.addView(foot, u.lp()); lay(Look(place, mood), 260, true, moods, below)
     }
-    override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("mood", scene.look?.mood ?: 0) }
+    override fun onResume() { super.onResume(); Support.thanked = { startActivity(Intent(this, ThanksActivity::class.java)); open() }; Support.changed = { if (!isFinishing) build() } }
+    override fun onPause() { super.onPause(); Support.thanked = null; Support.changed = null }
+    override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("mood", mood) }
     private fun open() { Opened.add(this, place); Prefs.of(this).edit().putInt("place", place).apply(); SceneBus.changed(); WeatherWorker.runNow(this); setResult(RESULT_OK); finish() }
-
-    companion object {
-        /** Three amounts side by side. Only a look for now: buying comes with Google Play. */
-        fun amounts(a: Activity, onPick: () -> Unit): View { val u = Ui(a)
-            return u.row(8).apply { for ((sum, what) in listOf("CHF 2" to "Espresso", "CHF 5" to "Gipfeli dazu", "CHF 15" to "Fondue")) addView(u.column(2, u.text(sum, 18, bold = true).apply { gravity = Gravity.CENTER }, u.text(what, 13, Ui.MILD).apply { gravity = Gravity.CENTER }).apply { gravity = Gravity.CENTER; minimumHeight = u.px(68); background = u.touch(u.shape(Ui.GROUND, 14, Ui.BRASS)); u.role(this, "android.widget.Button"); setOnClickListener { onPick() } }, u.share()) }
-        }
-    }
-}
-
-class ThanksActivity : SceneScreen() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState); val u = ui; val place = intent.getIntExtra("place", 0).coerceIn(0, Place.names.size - 1)
-        lay(Look(place, 1, setOf("hearts")), 260, false, null, u.column(24, u.column(10, u.pixelText("Merci!", 40), u.text("${Place.names[place]} ist offen. Das ist ein Testlauf, es wurde nichts bezahlt.", 17)), u.button("Weiter", true) { finish() }))
-    }
 }
 
 class IntroActivity : SceneScreen() {
@@ -60,7 +49,7 @@ class IntroActivity : SceneScreen() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState); val u = ui; asked = savedInstanceState?.getBoolean("asked") ?: false
         lay(Look(11, 0), 260, false, null, u.column(20,
-            u.column(8, u.pixelText(getString(R.string.app_name), 34), u.text("Dein Hintergrund zeigt das Wetter, das bei dir gerade ist. Dafür braucht die App einen Ort.", 17)),
+            u.column(8, u.pixelText(getString(R.string.app_name), 34, own = true), u.text("Dein Hintergrund zeigt das Wetter, das bei dir gerade ist. Dafür braucht die App einen Ort.", 17)),
             u.column(10, u.button("Ungefähren Standort erlauben", true) { asked = true; requestPermissions(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION), 1) }, u.button("Ort selbst eingeben", false) { startActivityForResult(Intent(this, LocationActivity::class.java).putExtra("search", true), 2) }),
             u.text("Kein Konto, keine Werbung. Der Ort geht nur an den Wetterdienst Open-Meteo.", 14, Ui.SOFT)))
     }

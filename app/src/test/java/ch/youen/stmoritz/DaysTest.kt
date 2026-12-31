@@ -16,7 +16,7 @@ class DaysTest {
     /** What is chosen for a day comes at each place, and what is switched off stays away. */
     @Test fun everywhere() {
         for (p in Place.names.indices) {
-            for (a in listOf("fireworks", "birthday", "hearts", "confetti", "lanterns", "meteors", "aurora", "santa", "easter", "halloween")) assertTrue("$a at $p", a in events(6, 10, 22.0, p, setOf(a)).events)
+            for (a in listOf("banner", "fireworks", "birthday", "hearts", "confetti", "lanterns", "meteors", "aurora", "santa", "easter", "halloween")) assertTrue("$a at $p", a in events(6, 10, 22.0, p, setOf(a)).events)
             if (p != 43 && p != 44 && p != 45 && p != 47 && p != 48) assertEquals("snow at $p", 1, events(6, 10, 22.0, p, setOf("snow")).precip)
         }
         assertTrue("fireworks" in events(6, 10, 12.0, 12, setOf("fireworks")).events); assertFalse("fireworks" in events(6, 10, 12.05, 12, setOf("fireworks")).events)
@@ -29,5 +29,17 @@ class DaysTest {
         for (p in Place.names.indices) if (p !in Place.sheltered) { for (h in listOf(0.5, 5.0, 19.0, 23.9)) assertTrue("$p at $h", "fireworks" in events(12, 31, h, p).events); assertTrue("fireworks" in events(1, 1, .5, p).events) }
         assertTrue("finale" in events(12, 31, 23.9, 12).events); assertFalse("finale" in events(12, 31, 19.0, 12).events); assertFalse("fireworks" in events(1, 1, 5.0, 12).events)
         assertTrue("fireworks" in events(12, 31, 12.0, 12).events); assertFalse("fireworks" in events(12, 31, 12.05, 12).events); assertFalse("fireworks" in events(12, 31, 19.0, 12, off = setOf("xmas")).events)
+    }
+    /** Each country has its fireworks on its own day and not on that of the others. */
+    @Test fun nationalDays() {
+        for (p in Place.names.indices) { val d = Place.nationalDays[Place.country(p)] ?: continue
+            assertTrue("${Place.names[p]}", "fireworks" in events(d / 100, d % 100, 22.0, p).events); assertFalse("fireworks" in events(d / 100, d % 100, 22.0, p, off = setOf("nat")).events)
+            if (Place.country(p) != "CH") assertFalse("${Place.names[p]} on 1 August", "fireworks" in events(8, 1, 22.0, p).events) }
+        assertTrue("fireworks" in events(7, 14, 22.0, 27).events); assertTrue("fireworks" in events(7, 4, 22.0, 37).events); assertTrue("fireworks" in events(8, 15, 22.0, 2).events)
+    }
+    @Test fun letters() {
+        assertEquals(5, Letters.rows("Alles Gute zum 20. Geburtstag, Zoé! ÄÖÜ ♥ ß € 漢").size)
+        for (c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,!?-+&':/♥ÄÖÜ ") { val r = Letters.rows("$c"); assertTrue("$c ${r}", r.all { it.length == r[0].length }); if (c != ' ') assertTrue("$c", r.any { '#' in it }) }
+        java.io.File("build/letters.txt").writeText(listOf("ABCDEFGHIJKLM", "NOPQRSTUVWXYZ", "0123456789.,!?-", "+&':/♥ÄÖÜ").joinToString("\n\n") { Letters.rows(it).joinToString("\n") })
     }
 }

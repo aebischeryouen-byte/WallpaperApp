@@ -95,6 +95,7 @@ class MotionTest {
         frames("birthday", inp(at(2027, 1, 24, 12, 0), sunny, 1, 24).copy(own = setOf("birthday")), List(4) { at(2027, 1, 24, 12, 0) + it * 2000L })
         val ny = at(2026, 12, 31, 21, 0)
         for (e in listOf("confetti", "lanterns", "meteors", "aurora", "fireworks")) frames("fx_$e", inp(ny, clear, 12, 31).copy(off = setOf("xmas"), own = setOf(e)), List(5) { ny + it * 700L + 30_000L })
+        for ((n, w, q) in listOf(Triple("bn", ny, 12), Triple("bd", at(2027, 6, 10, 13, 0), 27), Triple("bl", ny, 4), Triple("b0", at(2027, 6, 10, 13, 0), 0))) frames("fx_$n", inp(w, if (n.endsWith("d") || n == "b0") Wx(20.0, 1, 20, 0.0, 0.0, 5.0, 200.0, 40000.0) else clear, if (w == ny) 12 else 6, if (w == ny) 31 else 10, q).copy(own = setOf("banner"), text = "Alles Gute, Zoé!"), List(6) { w / 200_000 * 200_000 + 60_000 + it * 2200L })
         frames("fx_mix", inp(ny, clear, 12, 31, 12).copy(own = setOf("confetti", "lanterns", "fireworks", "hearts")), List(6) { ny + it * 900L })
         frames("hearts", inp(at(2027, 2, 14, 12, 0), sunny, 2, 14), span(feb, 30_000, 8000, 2000, 3))
         frames("halloween", inp(at(2026, 10, 31, 20, 0), Wx(6.0, 1, 20, 0.0, 0.0, 3.0, 0.0, 30000.0), 10, 31), List(5) { at(2026, 10, 31, 20, 0) + it * 150L })

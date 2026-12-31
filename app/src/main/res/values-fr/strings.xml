@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallpaper_desc">Des lieux en pixels avec la météo du dehors</string>
+    <string name="widget_desc">La météo des prochaines heures. Touche une heure pour la voir en fond, appuie longuement pour modifier.</string>
+</resources>

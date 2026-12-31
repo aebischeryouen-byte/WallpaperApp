@@ -43,7 +43,11 @@ object Place {
     const val SCHWARZSEE = 16; const val ISLAND = 33; const val LEUCHTTURM = 49
     fun south(p: Int) = (Spots.of(p)?.lat ?: 0.0) < -10
     /** The name without its addition, for lists. */
-    fun short(p: Int) = names[p].substringBefore(",")
+    fun short(p: Int) = L.t(names[p]).substringBefore(",")
+    /** The country a place shows, for its national day. */
+    fun country(p: Int) = when (p) { 0, 3, 4, 5, 8, in 11..23 -> "CH"; 6, 7, 9 -> "NO"; 1 -> "DK"; 2, 26 -> "IT"; 24 -> "AT"; 25 -> "GR"; 27 -> "FR"; 28, 32 -> "GB"; 29 -> "NL"; 30 -> "CZ"; 31 -> "PT"; 33 -> "IS"; 34 -> "MC"; 35, 36 -> "JP"; 37, 38, 40 -> "US"; 41 -> "MA"; 42 -> "AR"; else -> "" }
+    /** National days as month and day; in Britain the fireworks are on Bonfire Night. */
+    val nationalDays = mapOf("CH" to 801, "NO" to 517, "DK" to 605, "IT" to 602, "AT" to 1026, "GR" to 325, "FR" to 714, "GB" to 1105, "NL" to 427, "CZ" to 1028, "PT" to 610, "IS" to 617, "MC" to 1119, "JP" to 211, "US" to 704, "MA" to 730, "AR" to 709)
     /** The short name with the seams where a long word may break. */
     fun breakable(p: Int) = listOf("Landwasser|viadukt", "Raketen|startplatz", "Lauter|brunnen", "Aletsch|gletscher", "Zukunfts|stadt", "Unterwasser|stadt", "Preike|stolen", "Schwarz|see").fold(short(p)) { s, w -> s.replace(w.replace("|", ""), w.replace("|", "\u00AD")) }
     /** Where no weather reaches. */
@@ -83,6 +87,7 @@ data class SceneInput(
     val lat: Double = 46.5,       // where the phone is
     val launchAt: Long = 0,       // when the next rocket flies, 0 if not known
     val own: Set<String> = emptySet(),  // what the user has chosen for this day, see Days
+    val text: String = "",        // what the banner says
     val off: Set<String> = emptySet(),  // groups of feast days that are switched off: xmas, fest, nat
 )
 
@@ -124,6 +129,7 @@ class SceneDyn(
     val liftTimes: DoubleArray? = null,              // its departures today, in hours
     val hour: Double = 0.0,                          // local time of day of this picture
     val lane: IntArray? = null,                      // the lake road: row, last col
+    val text: String = "",                           // what the banner says
     val fine: Boolean = false,                       // the picture has dots of half the size
 )
 
@@ -353,11 +359,10 @@ object Scene {
                 if (marathon) events += "marathon"
                 if (solid && !cars && !horses && daytime) { events += "skaters"; events += "skiers" }
                 if (lakeState == 0 && inp.month in 6..9 && (inp.wx?.code ?: 0) < 95 && (inp.sim || (h in 11.0..18.5 && (inp.wx?.wind ?: 0.0) >= 8))) events += "boats"
-                if (newYear || (md == 801 && night && h > 12) || (inp.sim && (md == 1231 || md == 801))) events += "fireworks"
+                if (newYear || (inp.sim && md == 1231)) events += "fireworks"
                 if (inp.month == 12 && inp.day in 6..23 && inp.place == Place.ST_MORITZ) events += "sledge"
             } else {
                 if (newYear || (inp.sim && md == 1231)) events += "fireworks"
-                if (inp.place == Place.BERGSEE && ((md == 801 && night && h > 12) || (inp.sim && md == 801))) events += "fireworks"
             }
             if (inp.place == Place.NYHAVN) {
                 if (h in 9.5..21.0 || inp.sim) events += "canalboat"
@@ -372,6 +377,8 @@ object Scene {
                 if (night) events += "lampara"
             }
             if (inp.place == Place.FRIBOURG && ((md == 1206 && h >= 16) || (inp.sim && md == 1206))) events += "nicholas"
+            val national = md == Place.nationalDays[Place.country(inp.place)]
+            if (national && (inp.sim || h > 12 && (night || h >= 21.75))) events += "fireworks"       // in the north it does not get dark in June
             // easter eggs, by date
             val ea = easter(inp.year)
             if (md == ea || md == ea + 1 || (inp.sim && md == 328)) events += "easter"
@@ -382,7 +389,7 @@ object Scene {
             if (inp.place == Place.ST_MORITZ && night && inp.month in 11..12 || inp.place == Place.ST_MORITZ && night && inp.month in 1..3) events += "yeti"
             if ("xmas" in inp.off) { events -= setOf("santa", "sledge", "nicholas"); if (md == 1231 || md == 101) events -= setOf("fireworks", "finale"); tree = false }
             if ("fest" in inp.off) events -= setOf("easter", "halloween", "hearts")
-            if ("nat" in inp.off && (md == 801 || md == 815)) events -= "fireworks"
+            if ("nat" in inp.off && (national || md == 815)) events -= "fireworks"
             // the day of one's own: fireworks all night, by day for a minute now and then
             if ("fireworks" in inp.own && (night || nowAndThen)) events += "fireworks"
             events += inp.own - "fireworks" - "snow"
@@ -600,6 +607,6 @@ object Scene {
             wx != null && wx.code >= 95 && !airless, iceMid, d.shore, cover, d.darkWindows,
             d.chimneys, d.gondola, events, if (d.dry) 1 else d.lakeState, wx?.temp ?: 0.0, inp.place, d.road, d.beacon, d.flicker, d.laneTop, d.laneBottom,
             if (inp.moon.alt > 0 && cover < .8 && !real && !airless) low(mp) else null, if (alt > 1 && cover < .7 && !real && !airless) low(sp) else null, waterMid,
-            d.cols, d.tint, d.streaks, d.run, d.rail, d.fall, inp.launchAt, d.spots, d.movers, d.effects, d.land, d.flag, d.lift, d.liftTimes, inp.hour, d.lane, s > 1))
+            d.cols, d.tint, d.streaks, d.run, d.rail, d.fall, inp.launchAt, d.spots, d.movers, d.effects, d.land, d.flag, d.lift, d.liftTimes, inp.hour, d.lane, inp.text, s > 1))
     }
 }

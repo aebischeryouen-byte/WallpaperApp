@@ -39,9 +39,10 @@ class Ui(val ctx: Context) {
     fun shape(color: Int, radius: Int = 14, line: Int = 0, width: Number = 2) = GradientDrawable().apply { setColor(color); cornerRadius = radius * dp; if (line != 0) setStroke(px(width), line) }
     fun touch(d: Drawable, radius: Int = 14): Drawable = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), d, shape(Color.WHITE, radius))
 
-    fun text(s: String, size: Number = 16, color: Int = IVORY, bold: Boolean = false) = TextView(ctx).apply { text = s; textSize = size.toFloat(); setTextColor(color); typeface = if (bold) strong else plain; includeFontPadding = false; setLineSpacing(0f, 1.18f) }
-    fun pixelText(s: String, size: Number, color: Int = BRASS) = text(s, size, color).apply { typeface = pixel }
-    fun title(s: String) = text(s, 26, bold = true).also { ViewCompat.setAccessibilityHeading(it, true) }
+    /** own: a name the user or a map gave, never translated. */
+    fun text(s: String, size: Number = 16, color: Int = IVORY, bold: Boolean = false, own: Boolean = false) = TextView(ctx).apply { text = if (own) s else L.t(s); textSize = size.toFloat(); setTextColor(color); typeface = if (bold) strong else plain; includeFontPadding = false; setLineSpacing(0f, 1.18f) }
+    fun pixelText(s: String, size: Number, color: Int = BRASS, own: Boolean = false) = text(s, size, color, own = own).apply { typeface = pixel }
+    fun title(s: String, own: Boolean = false) = text(s, 26, bold = true, own = own).also { ViewCompat.setAccessibilityHeading(it, true) }
     fun heading(s: String) = text(s, 15, BRASS, true).also { ViewCompat.setAccessibilityHeading(it, true) }
 
     fun column(gap: Number = 0, vararg v: View?) = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gaps(this, gap); v.forEach { if (it != null) addView(it, lp()) } }
@@ -58,7 +59,7 @@ class Ui(val ctx: Context) {
     }
     fun icon(id: Int, color: Int = IVORY, size: Int = 22) = ImageView(ctx).apply { setImageResource(id); imageTintList = ColorStateList.valueOf(color); layoutParams = LinearLayout.LayoutParams(px(size), px(size)); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
     fun iconButton(id: Int, says: String, ground: Int = GROUND, onClick: () -> Unit) = ImageView(ctx).apply {
-        setImageResource(id); imageTintList = ColorStateList.valueOf(IVORY); setPadding(px(13), px(13), px(13), px(13)); contentDescription = says; role(this, "android.widget.Button")
+        setImageResource(id); imageTintList = ColorStateList.valueOf(IVORY); setPadding(px(13), px(13), px(13), px(13)); contentDescription = L.t(says); role(this, "android.widget.Button")
         background = touch(shape(ground, 12), 12); setOnClickListener { onClick() }; layoutParams = LinearLayout.LayoutParams(px(48), px(48))
     }
     fun role(v: View, cls: String) = ViewCompat.setAccessibilityDelegate(v, object : androidx.core.view.AccessibilityDelegateCompat() {
@@ -70,20 +71,20 @@ class Ui(val ctx: Context) {
         val bar = row(4).apply { background = shape(ground); setPadding(px(4), px(4), px(4), px(4)) }; val all = ArrayList<TextView>()
         fun paint(at: Int) = all.forEachIndexed { i, t -> val on = i == at; t.isSelected = on; t.setTextColor(if (on) GROUND else MILD); t.background = touch(shape(if (on) BRASS else Color.TRANSPARENT, 10), 10) }
         names.forEachIndexed { i, n ->
-            val t = text(n, 14, MILD, true).apply { gravity = Gravity.CENTER; minHeight = px(44); setPadding(px(2), px(4), px(2), px(4)); maxLines = 2; setOnClickListener { paint(i); onPick(i) }; role(this, "android.widget.Button") }
+            val t = text(n, 14, MILD, true).apply { gravity = Gravity.CENTER; minHeight = px(44); setPadding(px(2), px(4), px(2), px(4)); maxLines = 2; hyphenationFrequency = android.text.Layout.HYPHENATION_FREQUENCY_FULL; textLocale = L.locale; setOnClickListener { paint(i); onPick(i) }; role(this, "android.widget.Button") }
             all += t; bar.addView(t, share())
         }
         paint(chosen); return bar
     }
     @Suppress("DEPRECATION")
     fun switchRow(name: String, says: String, on: Boolean, onChange: (Boolean) -> Unit): View {
-        val s = Switch(ctx).apply { isChecked = on; contentDescription = name; minHeight = px(48); val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()); thumbTintList = ColorStateList(states, intArrayOf(SAGE, SOFT)); trackTintList = ColorStateList(states, intArrayOf(SAGE, SOFT)); setOnCheckedChangeListener { _, v -> onChange(v) } }
+        val s = Switch(ctx).apply { isChecked = on; contentDescription = L.t(name); minHeight = px(48); val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()); thumbTintList = ColorStateList(states, intArrayOf(SAGE, SOFT)); trackTintList = ColorStateList(states, intArrayOf(SAGE, SOFT)); setOnCheckedChangeListener { _, v -> onChange(v) } }
         return row(12).apply { minimumHeight = px(56); addView(column(2, text(name), if (says.isEmpty()) null else text(says, 14, SOFT)), share()); addView(s); setOnClickListener { s.toggle() } }
     }
     /** A line of the settings: a name, its value, an arrow. */
-    fun line(name: String, value: String, onClick: () -> Unit): LinearLayout = row(8).apply {
+    fun line(name: String, value: String, own: Boolean = false, onClick: () -> Unit): LinearLayout = row(8).apply {
         minimumHeight = px(52); background = touch(shape(Color.TRANSPARENT, 8), 8); setOnClickListener { onClick() }; role(this, "android.widget.Button")
-        addView(text(name).apply { setPadding(0, px(8), 0, px(8)) }, share()); addView(text(value, 15, SOFT).apply { gravity = Gravity.END; maxWidth = px(190); tag = "value" }); addView(icon(R.drawable.ic_next, SOFT, 18))
+        addView(text(name).apply { setPadding(0, px(8), 0, px(8)) }, share()); addView(text(value, 15, SOFT, own = own).apply { gravity = Gravity.END; maxWidth = px(190); tag = "value" }); addView(icon(R.drawable.ic_next, SOFT, 18))
     }
     fun panel(vararg v: View?, gap: Number = 14) = column(gap, *v).apply { background = shape(PANEL, 16); setPadding(px(18), px(18), px(18), px(18)) }
 }
@@ -91,7 +92,7 @@ class Ui(val ctx: Context) {
 /** A screen of the app, drawn from edge to edge. */
 abstract class Screen : Activity() {
     val ui by lazy { Ui(this) }
-    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); WindowCompat.setDecorFitsSystemWindows(window, false); Prefs.upgrade(this) }
+    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); WindowCompat.setDecorFitsSystemWindows(window, false); Prefs.upgrade(this); L.load(this) }
 
     /** Keeps v clear of the system bars, a cutout and the keyboard on the sides asked for. */
     fun inset(v: View, top: Boolean, bottom: Boolean) {
@@ -112,8 +113,8 @@ abstract class Screen : Activity() {
         inset(root, true, true); setContentView(root)
     }
     /** A list to choose from. */
-    fun choose(title: String, names: List<String>, at: Int, onPick: (Int) -> Unit) {
-        android.app.AlertDialog.Builder(this).setTitle(title).setSingleChoiceItems(names.toTypedArray(), at) { d, i -> onPick(i); d.dismiss() }.setNegativeButton("Abbrechen", null).show()
+    fun choose(title: String, names: List<String>, at: Int, own: Boolean = false, onPick: (Int) -> Unit) {
+        android.app.AlertDialog.Builder(this).setTitle(L.t(title)).setSingleChoiceItems(names.map { if (own) it else L.t(it) }.toTypedArray(), at) { d, i -> onPick(i); d.dismiss() }.setNegativeButton(L.t("Abbrechen"), null).show()
     }
-    fun say(title: String, message: String) { android.app.AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("OK", null).show() }
+    fun say(title: String, message: String) { android.app.AlertDialog.Builder(this).setTitle(L.t(title)).setMessage(L.t(message)).setPositiveButton("OK", null).show() }
 }

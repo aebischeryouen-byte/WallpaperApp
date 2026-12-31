@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">Pixel Panorama</string>
     <string name="widget_name">Pixel Panorama</string>
-    <string name="wallpaper_desc">Orte aus Pixeln mit dem Wetter von draussen</string>
-    <string name="widget_desc">Das Wetter der nächsten Stunden. Tippen zeigt die Stunde im Hintergrund, lange drücken und bearbeiten ändert Aussehen und Inhalt.</string>
+    <string name="wallpaper_desc">Places made of pixels with the weather outside</string>
+    <string name="widget_desc">The weather of the next hours. A tap shows the hour on the wallpaper, press and hold to change look and content.</string>
 </resources>

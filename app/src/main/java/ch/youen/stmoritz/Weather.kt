@@ -146,7 +146,7 @@ object WeatherRepo {
     suspend fun refresh(ctx: Context): Forecast? = withContext(Dispatchers.IO) {
         val (lat, lon) = location(ctx)
         val url = String.format(Locale.US,
-            "https://api.open-meteo.com/v1/forecast?latitude=%.3f&longitude=%.3f" +
+            "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f" +
                 "&current=temperature_2m,weather_code,cloud_cover,precipitation,snowfall,wind_speed_10m,wind_direction_10m,snow_depth" +
                 "&hourly=temperature_2m,weather_code,cloud_cover,precipitation,snowfall,wind_speed_10m,wind_direction_10m,visibility,snow_depth" +
                 "&daily=sunrise,sunset&timezone=auto&timeformat=unixtime&forecast_days=2", lat, lon)
@@ -171,7 +171,7 @@ object WeatherRepo {
     /** The forecast in quarters of an hour, on its own so that the rest goes on without it. */
     suspend fun refreshQuarters(ctx: Context) = withContext(Dispatchers.IO) {
         val p = Prefs.of(ctx); val lat = p.getFloat("wx_lat", ST_MORITZ_LAT.toFloat()); val lon = p.getFloat("wx_lon", ST_MORITZ_LON.toFloat())
-        val body = get(String.format(Locale.US, "https://api.open-meteo.com/v1/forecast?latitude=%.3f&longitude=%.3f", lat, lon) +
+        val body = get(String.format(Locale.US, "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f", lat, lon) +
             "&minutely_15=temperature_2m,precipitation,snowfall,weather_code,wind_speed_10m,wind_direction_10m,visibility&timezone=auto&timeformat=unixtime&forecast_days=2") ?: return@withContext
         if (JSONObject(body).has("minutely_15")) p.edit().putString("q_json", body).putLong("q_at", System.currentTimeMillis()).apply()
     }
@@ -222,7 +222,7 @@ object WeatherRepo {
     class Town(val name: String, val region: String, val lat: Double, val lon: Double)
     /** Towns by name, from the geocoder of Open-Meteo. Null without a connection. Not on the main thread. */
     fun search(text: String): List<Town>? = runCatching {
-        val a = JSONObject(get("https://geocoding-api.open-meteo.com/v1/search?count=8&language=de&name=" + java.net.URLEncoder.encode(text.trim(), "UTF-8")) ?: return null).optJSONArray("results") ?: return emptyList()
+        val a = JSONObject(get("https://geocoding-api.open-meteo.com/v1/search?count=8&language=${L.lang}&name=" + java.net.URLEncoder.encode(text.trim(), "UTF-8")) ?: return null).optJSONArray("results") ?: return emptyList()
         (0 until a.length()).map { a.getJSONObject(it) }.map { Town(it.getString("name"), listOf(it.optString("admin1"), it.optString("country")).filter { s -> s.isNotEmpty() }.joinToString(", "), it.getDouble("latitude"), it.getDouble("longitude")) }
     }.getOrNull()
 
@@ -232,16 +232,16 @@ object WeatherRepo {
         val p = Prefs.of(ctx); if (p.getBoolean("loc_manual", false) || p.getLong("loc_at", 0) == 0L) return
         val lat = p.getFloat("loc_lat", 0f).toDouble(); val lon = p.getFloat("loc_lon", 0f).toDouble(); val key = String.format(Locale.US, "%.2f,%.2f", lat, lon)
         if (p.getString("loc_named", "") == key) return
-        val a = android.location.Geocoder(ctx, Locale.GERMAN).getFromLocation(lat, lon, 1)?.firstOrNull() ?: return
+        val a = android.location.Geocoder(ctx, L.locale).getFromLocation(lat, lon, 1)?.firstOrNull() ?: return
         p.edit().putString("loc_name", a.locality ?: a.subAdminArea ?: a.adminArea ?: return).putString("loc_named", key).apply()
     }
-    fun townName(ctx: Context): String { val p = Prefs.of(ctx); return if (p.getLong("loc_at", 0) == 0L) "St. Moritz" else p.getString("loc_name", null) ?: "deinen Standort" }
+    fun townName(ctx: Context): String { val p = Prefs.of(ctx); return if (p.getLong("loc_at", 0) == 0L) "St. Moritz" else p.getString("loc_name", null) ?: L.t("deinen Standort") }
 
-    fun words(code: Int) = when (code) {
+    fun words(code: Int) = L.t(when (code) {
         0 -> "klar"; 1 -> "fast klar"; 2 -> "leicht bewölkt"; 3 -> "bedeckt"; 45, 48 -> "Nebel"
         in 51..57 -> "Nieselregen"; in 61..67 -> "Regen"; in 71..77 -> "Schneefall"; in 80..82 -> "Regenschauer"; 85, 86 -> "Schneeschauer"
         in 95..99 -> "Gewitter"; else -> "bewölkt"
-    }
+    })
 
     fun iconFor(wx: Wx, day: Boolean) = when (wx.code) {
         0, 1 -> if (day) "sun" else "moon"
@@ -260,7 +260,7 @@ object WeatherRepo {
         val list = mutableListOf<Slot>()
         fun label(t: Long): String { val c = Calendar.getInstance().apply { timeInMillis = t }; return "%d:%02d".format(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)) }
         fun day(t: Long) = Astro.sun(t, f.lat, f.lon).alt > -0.8
-        list += Slot(now, SlotKind.NOW, f.at(now), "Jetzt", iconFor(f.at(now), day(now)))
+        list += Slot(now, SlotKind.NOW, f.at(now), L.t("Jetzt"), iconFor(f.at(now), day(now)))
         for (d in 0..1) {
             for (h in 0..23 step step) {
                 val t = midnight(d).apply { set(Calendar.HOUR_OF_DAY, h) }.timeInMillis
@@ -284,7 +284,7 @@ object WeatherRepo {
         val moved = !p.contains("ice_here_cm") || kotlin.math.abs(lat - p.getFloat("ice_lat", 0f)) > .15f || kotlin.math.abs(lon - p.getFloat("ice_lon", 0f)) > .2f
         if (!moved && System.currentTimeMillis() - p.getLong("ice_at", 0) < 12 * 3_600_000L) return@withContext
         fun means(la: Double, lo: Double): List<Double?>? {
-            val url = String.format(Locale.US, "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f", la, lo) + "&daily=temperature_2m_mean&past_days=92&forecast_days=1&timezone=auto"
+            val url = String.format(Locale.US, "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f", la, lo) + "&daily=temperature_2m_mean&past_days=92&forecast_days=1&timezone=auto"
             val con = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 15_000; readTimeout = 15_000 }
             try {
                 if (con.responseCode != 200) return null

@@ -26,8 +26,9 @@ object Prefs {
         if (p.contains("wx_json")) {                 // the app was in use before
             e.putBoolean("intro", true)
             p.getInt("place", -1).let { if (it >= 0) Opened.add(ctx, it) }
-            if (Days.list(ctx).isEmpty()) Days.save(ctx, listOf(Day(1, "Geburtstag", 1, 24, 0, setOf("birthday"))))   // was built in until now
+            if (Days.list(ctx).isEmpty()) Days.save(ctx, listOf(Day(1, L.t("Geburtstag"), 1, 24, 0, setOf("birthday"))))   // was built in until now
         }
+        else e.putLong("ask_at", System.currentTimeMillis() + 2 * 86_400_000L)          // nobody is asked on the first days
         e.apply()
     }
 
@@ -39,8 +40,6 @@ object Prefs {
 object Opened {
     fun has(ctx: Context, p: Int) = p in Place.direct || p == Prefs.place(ctx) || p.toString() in (Prefs.of(ctx).getStringSet("opened", null) ?: emptySet())
     fun add(ctx: Context, p: Int) { val s = Prefs.of(ctx); s.edit().putStringSet("opened", (s.getStringSet("opened", null) ?: emptySet()) + p.toString()).apply() }
-    /** The amounts stay hidden until payments through Google Play exist; the developer menu shows them for a look. */
-    fun asks(ctx: Context) = Prefs.of(ctx).getBoolean("show_support", false)
 }
 
 /** Messages inside the app process: a tap on the widget, new weather. */

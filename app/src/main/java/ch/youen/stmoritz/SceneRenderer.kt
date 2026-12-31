@@ -13,14 +13,14 @@ import java.util.concurrent.Executors
 import kotlin.math.*
 
 /** A place as the app shows it before it is chosen: by day, in the evening, at night, in winter. */
-data class Look(val place: Int, val mood: Int, val own: Set<String> = emptySet()) {
-    val key get() = "$place/$mood/$own"
+data class Look(val place: Int, val mood: Int, val own: Set<String> = emptySet(), val text: String = "") {
+    val key get() = "$place/$mood/$own/$text"
     fun input(shift: Double, rows: Int): SceneInput {
         val hour = doubleArrayOf(13.0, 20.2, 23.0, 14.0)[mood]; val month = intArrayOf(7, 9, 8, 1)[mood]
         val sun = when (mood) { 0 -> Astro.Sky(42.0, 205.0); 1 -> Astro.Sky(1.5, 246.0); 2 -> Astro.Sky(-28.0, 330.0); else -> Astro.Sky(19.0, 200.0) }
         val moon = Astro.Moon(if (mood == 2) 34.0 else -20.0, 168.0, .86, true); val winter = mood == 3
         return SceneInput(hour, 6.5, 20.0, sun, moon, Wx(if (winter) -3.0 else 16.0, if (mood == 2) 1 else 2, if (mood == 2) 14 else 32, 0.0, 0.0, 8.0, 270.0, 30000.0), month, 15, shift, rows, 1L,
-            iceCm = if (winter) 40.0 else 0.0, weekday = 3, place = place, snowDepth = if (winter && Spots.of(place)?.never != true) .4 else 0.0, own = own)
+            iceCm = if (winter) 40.0 else 0.0, weekday = 3, place = place, snowDepth = if (winter && Spots.of(place)?.never != true) .4 else 0.0, own = own, text = text)
     }
 }
 
@@ -92,7 +92,7 @@ class SceneRenderer(private val ctx: Context, private val meter: SceneBus.Meter,
             Astro.sun(t, lat, lon), Astro.moon(t, lat, lon), wx, month, day, cloudShift, rows, t / 3_600_000L,
             if (sim > 0) -1.0 else WeatherRepo.iceCm(ctx, at), cal.get(Calendar.DAY_OF_WEEK), sim > 0, p.getInt("storm_g", 0),
             at, cal.get(Calendar.YEAR), if (sim > 0) -1.0 else WeatherRepo.snowDepth(ctx, at, wx), lat, launchAt(at, t),
-            Days.on(Days.list(ctx), cal.get(Calendar.YEAR), month, day) + Days.today(ctx), Days.off(ctx))
+            Days.on(Days.list(ctx), cal.get(Calendar.YEAR), month, day) + Days.today(ctx), Days.text(ctx, cal.get(Calendar.YEAR), month, day), Days.off(ctx))
     }
 
     private fun launchAt(place: Int, t: Long) = if (place == Place.STARTPLATZ) WeatherRepo.launch(ctx, t)?.first ?: 0L else 0L
@@ -186,7 +186,7 @@ class SceneRenderer(private val ctx: Context, private val meter: SceneBus.Meter,
     private fun drawPreviewTag(c: Canvas, now: Long) {
         val pp = w / Scene.VIEW.toFloat()
         val left = pp * 3; val top = pp * 13; val textSize = pp * 2.6f
-        val label = "VORSCHAU " + timeLabel(SceneBus.previewAt)
+        val label = L.t("VORSCHAU") + " " + timeLabel(SceneBus.previewAt)
         paint.textSize = textSize; paint.typeface = android.graphics.Typeface.create(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD)
         val tw = paint.measureText(label)
         paint.color = Px.hx("#0C1A12"); c.drawRoundRect(left, top, left + tw + pp * 2, top + textSize * 1.7f, pp, pp, paint)

@@ -35,7 +35,7 @@ class WidgetActivity : Screen() {
             part("Felder", listOf("3", "4", "5", "6"), look.count - 3) { look.copy(count = it + 3) },
             part("Abstand", listOf("1 Stunde", "2 Stunden", "3 Stunden"), look.step - 1) { look.copy(step = it + 1) },
             u.switchRow("Sonnenaufgang und Untergang", "Als eigene Felder", look.sun) { look = look.copy(sun = it); show() },
-            part("Zusatzzeile", listOf("Keine", "Regen", "Wind"), look.extra) { look.copy(extra = it) },
+            part("Zusatzzeile", listOf("Keine", "Nieder\u00ADschlag", "Wind"), look.extra) { look.copy(extra = it) },
             part("Farbe", WidgetLook.COLORS.map { it.first }, look.color) { look.copy(color = it) },
             part("Hintergrund", listOf("Durchsichtig", "Halb", "Voll"), look.ground) { look.copy(ground = it) },
             part("Schrift", listOf("Normal", "Gross"), if (look.large) 1 else 0) { look.copy(large = it == 1) }).apply { setPadding(u.px(20), u.px(18), u.px(20), u.px(12)) }
@@ -55,6 +55,6 @@ class WidgetActivity : Screen() {
         WidgetLook.save(this, widget, look); val mgr = AppWidgetManager.getInstance(this)
         if (widget != 0) { ForecastWidget.update(this, mgr, intArrayOf(widget)); if (fromLauncher) setResult(Activity.RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget)); finish(); return }
         val asked = mgr.isRequestPinAppWidgetSupported && runCatching { mgr.requestPinAppWidget(ComponentName(this, ForecastWidget::class.java), null, null) }.getOrDefault(false)
-        if (asked) finish() else say("Widget hinzufügen", "Drücke lange auf den Startbildschirm, tippe auf Widgets und wähle ${getString(R.string.app_name)}. Dein Aussehen ist gespeichert.")
+        if (asked) finish() else say("Widget hinzufügen", "Drücke lange auf den Startbildschirm, tippe auf Widgets und wähle Pixel Panorama. Dein Aussehen ist gespeichert.")
     }
 }

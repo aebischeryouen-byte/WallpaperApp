@@ -33,6 +33,7 @@ class SceneWallpaperService : WallpaperService() {
 
         override fun onCreate(surfaceHolder: SurfaceHolder?) {
             super.onCreate(surfaceHolder)
+            L.load(this@SceneWallpaperService)
             setTouchEventsEnabled(false)
             SceneBus.listen(onBus)
             ContextCompat.registerReceiver(this@SceneWallpaperService, powerReceiver, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)

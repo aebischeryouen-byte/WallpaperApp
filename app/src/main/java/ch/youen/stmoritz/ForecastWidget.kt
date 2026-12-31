@@ -23,7 +23,7 @@ import kotlin.math.roundToInt
 /** How one widget looks and what it shows. */
 data class WidgetLook(val count: Int = 6, val step: Int = 3, val sun: Boolean = true, val extra: Int = 0, val color: Int = 0, val ground: Int = 2, val large: Boolean = false) {
     fun pack() = "$count,$step,${if (sun) 1 else 0},$extra,$color,$ground,${if (large) 1 else 0}"
-    fun says() = "$count Felder, " + (if (step == 1) "jede Stunde" else "alle $step Stunden")
+    fun says() = if (step == 1) L.f("%s Felder, jede Stunde", count) else L.f("%s Felder, alle %s Stunden", count, step)
 
     companion object {
         /** ground, ground of now, line, small letters */
@@ -62,6 +62,7 @@ class ForecastWidget : AppWidgetProvider() {
 
         /** width and height in dp, 0 if not known. taps: the hours answer to a touch, not so in the preview of the settings. */
         fun build(ctx: Context, id: Int, look: WidgetLook, width: Int, height: Int, taps: Boolean): RemoteViews {
+            L.load(ctx)
             val f = WeatherRepo.load(ctx); val now = System.currentTimeMillis()
             val slots = if (f != null) WeatherRepo.nextSlots(f, now, look.count, look.step, look.sun) else emptyList()
             val preview = taps && SceneBus.previewActive(now); val c = WidgetLook.COLORS[look.color].second.map { Px.hx(it) }
@@ -75,7 +76,7 @@ class ForecastWidget : AppWidgetProvider() {
             fun put(s: Slot?, i: Int) {
                 val v = RemoteViews(ctx.packageName, if (low) R.layout.widget_slot_low else R.layout.widget_slot)
                 val sel = preview && s != null && s.time == SceneBus.previewAt
-                v.setTextViewText(R.id.temp, if (s == null) "--" else Prefs.degrees(ctx, s.wx.temp)); v.setTextViewText(R.id.time, s?.label ?: "lädt"); v.setImageViewBitmap(R.id.icon, icon(s?.icon ?: "cloud"))
+                v.setTextViewText(R.id.temp, if (s == null) "--" else Prefs.degrees(ctx, s.wx.temp)); v.setTextViewText(R.id.time, s?.label ?: L.t("lädt")); v.setImageViewBitmap(R.id.icon, icon(s?.icon ?: "cloud"))
                 v.setTextViewTextSize(R.id.temp, TypedValue.COMPLEX_UNIT_DIP, big); v.setTextViewTextSize(R.id.time, TypedValue.COMPLEX_UNIT_DIP, mid); v.setTextViewTextSize(R.id.extra, TypedValue.COMPLEX_UNIT_DIP, tiny)
                 v.setInt(R.id.fill, "setColorFilter", if (s?.kind == SlotKind.NOW) c[1] else c[0]); v.setInt(R.id.fill, "setImageAlpha", intArrayOf(0, 150, 255)[look.ground])
                 v.setImageViewResource(R.id.line, if (sel) R.drawable.slot_line2 else R.drawable.slot_line); v.setInt(R.id.line, "setColorFilter", if (sel) BRASS else c[2])

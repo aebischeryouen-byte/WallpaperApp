@@ -9,6 +9,7 @@ Stand / as of: 31.12.2026. Kontakt / contact: https://youen.ch
 - **Ortssuche:** Der Suchtext geht an Open-Meteo.
 - **Weitere Abfragen ohne Angaben über dich:** Sonnensturm (NOAA) und Raketenstarts (Launch Library 2). Wie bei jeder Internetabfrage sehen diese Dienste deine IP Adresse.
 - **Auf dem Handy bleiben:** deine Tage, Texte, Orte und Einstellungen. Sie verschwinden, wenn du die App löschst.
+- **Ort vorschlagen:** Das Formular füllt eine gewöhnliche Mail vor, die du selbst abschickst. Der Entwickler sieht dann deine Mailadresse und deinen Text, dazu Version und Sprache der App, und nutzt sie nur für den Vorschlag.
 - **Unterstützung:** Zahlungen laufen ganz über Google Play. Die App erfährt nur, dass eine Zahlung angekommen ist.
 
 ## English
@@ -18,4 +19,5 @@ Stand / as of: 31.12.2026. Kontakt / contact: https://youen.ch
 - **Town search:** The text goes to Open-Meteo.
 - **Other requests without anything about you:** solar storms (NOAA) and rocket launches (Launch Library 2). As with any request on the internet, these services see your IP address.
 - **What stays on the phone:** your days, texts, places and settings. They are gone when you delete the app.
+- **Suggest a place:** The form fills in an ordinary mail that you send yourself. The developer then sees your mail address and your text, and the version and language of the app, and uses them only for the suggestion.
 - **Support:** Payments run entirely through Google Play. The app only learns that a payment has arrived.

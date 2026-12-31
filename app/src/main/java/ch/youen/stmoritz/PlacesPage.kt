@@ -27,6 +27,7 @@ class PlacesPage(private val a: Activity, private val onPick: (Int) -> Unit) {
     private val groups = listOf("Alle", "Schweiz", "Europa", "Welt", "Erfunden"); private var group = 0
     private val scroll = ScrollView(a).apply { isVerticalScrollBarEnabled = false }
     private val auto = u.row(12)
+    private val suggest = u.button("Ort vorschlagen", false) { a.startActivity(android.content.Intent(a, SuggestActivity::class.java)) }
     val view: View
 
     init {
@@ -52,6 +53,7 @@ class PlacesPage(private val a: Activity, private val onPick: (Int) -> Unit) {
         grid.removeAllViews(); if (group == 0) grid.addView(auto, u.lp())
         val shown = Place.names.indices.filter { group == 0 || Place.group(it) == groups[group] }.sortedBy { groups.indexOf(Place.group(it)) }
         for (three in shown.chunked(3)) grid.addView(u.row(10).apply { gravity = Gravity.TOP; for (k in 0 until 3) addView(three.getOrNull(k)?.let { cells[it].view } ?: View(a), u.share()) }, u.lp())
+        grid.addView(suggest, u.lp())
         chips.forEachIndexed { i, t -> val on = i == group; t.isSelected = on; t.setTextColor(if (on) Ui.GROUND else Ui.IVORY); t.background = u.touch(u.shape(if (on) Ui.BRASS else Ui.RAISED, 12), 12) }
     }
 

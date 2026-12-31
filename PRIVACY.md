@@ -1,6 +1,6 @@
 # Datenschutz / Privacy: Pixel Panorama
 
-Stand / as of: 31.12.2026. Kontakt / contact: https://youen.ch
+Stand / as of: 31.12.2026. Kontakt / contact: pixelpanorama.app@pm.me, https://youen.ch
 
 ## Deutsch
 

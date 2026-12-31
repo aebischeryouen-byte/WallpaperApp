@@ -15,7 +15,7 @@ import android.widget.EditText
 /** Ideas for new places: fills in a mail, which the user sends with the mail app. */
 class SuggestActivity : Screen() {
     companion object {
-        const val MAIL = "mail@youen.ch"
+        const val MAIL = "pixelpanorama.app@pm.me"
         fun mail(place: String, more: String, version: String): Intent {
             val subject = "Pixel Panorama: " + place.replace('\n', ' '); val body = place + (if (more.isBlank()) "" else "\n\n$more") + "\n\n(Pixel Panorama $version, ${L.lang})"
             return Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$MAIL?subject=${Uri.encode(subject)}&body=${Uri.encode(body)}")).putExtra(Intent.EXTRA_EMAIL, arrayOf(MAIL)).putExtra(Intent.EXTRA_SUBJECT, subject).putExtra(Intent.EXTRA_TEXT, body)

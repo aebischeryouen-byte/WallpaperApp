@@ -25,6 +25,15 @@ jobs:
         run: gradle assembleRelease --no-daemon
       - name: Rename
         run: cp app/build/outputs/apk/release/app-release.apk PixelPanorama.apk
+      - name: Sign with the secret key
+        # Android 13 and later move to the secret key with this update, by way of signing/lineage.bin; older ones keep the first key.
+        # Without the secret the APK keeps the first key alone.
+        env:
+          SIGNING: ${{ secrets.SIGNING }}
+        run: |
+          if [ -z "$SIGNING" ]; then echo "::warning::The secret SIGNING is missing, the APK has only the public key."; exit 0; fi
+          export GITHUB_ENV="$RUNNER_TEMP/env"; sh signing/unpack.sh; . "$RUNNER_TEMP/env"; export SIGNING_PASSWORD
+          sh signing/sign.sh PixelPanorama.apk "$SIGNING_KEYSTORE"; rm "$SIGNING_KEYSTORE" "$RUNNER_TEMP/env"
       - name: Publish to the release "latest"
         uses: softprops/action-gh-release@v2
         with:

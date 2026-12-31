@@ -40,10 +40,10 @@ Languages: German, English, French, Italian (`Texts.kt`, the German text is the 
 Every push to `main` builds `PixelPanorama.apk` with GitHub Actions and attaches it to the release "latest".
 Locally: `gradle assembleRelease` with the Android SDK (platform 36).
 
-The key in `signing/` is a plain shared key so that each new APK installs over the old one. It protects nothing; do not reuse it.
+The first key in `signing/app.keystore` is public and protects nothing; do not reuse it. With the GitHub secret `SIGNING` the APK is signed with a secret key as well, and Android 13 and later accept only that one after the update (`signing/lineage.bin` ties the two together, so nothing has to be installed anew).
 
 ## Permissions
 Internet (weather) and approximate location (about once an hour). No ads, no tracking.
 
 ## Play Store
-The workflow "Play Store" (by hand) builds the bundle with the id `ch.youen.pixelpanorama`, a secret key from the GitHub Secrets and without the location in the background: `gradle bundleRelease -Pplay`. Products to create in the Play Console, all one-time and consumable: `support_small`, `support_medium`, `support_large`. Privacy: [PRIVACY.md](PRIVACY.md).
+The workflow "Play Store" (by hand) builds the bundle with the id `ch.youen.pixelpanorama`, the key `play` from the secret `SIGNING` and without the location in the background: `gradle bundleRelease -Pplay`. Products to create in the Play Console, all one-time and consumable: `support_small`, `support_medium`, `support_large`. Privacy: [PRIVACY.md](PRIVACY.md).

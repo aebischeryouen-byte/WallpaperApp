@@ -30,10 +30,10 @@ android {
             keyPassword = "stmoritz"
         }
         if (play) create("play") {
-            storeFile = file(System.getenv("PLAY_KEYSTORE") ?: "missing.keystore")
-            storePassword = System.getenv("PLAY_STORE_PASSWORD")
-            keyAlias = System.getenv("PLAY_KEY_ALIAS")
-            keyPassword = System.getenv("PLAY_KEY_PASSWORD")
+            storeFile = file(System.getenv("SIGNING_KEYSTORE") ?: "missing.keystore")
+            storePassword = System.getenv("SIGNING_PASSWORD")
+            keyAlias = "play"
+            keyPassword = System.getenv("SIGNING_PASSWORD")
         }
     }
 
